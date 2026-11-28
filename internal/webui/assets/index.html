@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-mode="simple">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ancalagon Glass Workbench (v0.2.0) | Closed-Loop BAS & Purple Team</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ambient ambient-a" aria-hidden="true"></div>
+  <div class="ambient ambient-b" aria-hidden="true"></div>
+
+  <div class="shell">
+    <header class="glass topbar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">A</div>
+        <div>
+          <div class="brand-title">
+            <span>Ancalagon</span>
+            <span class="pill pill-alias">alias: bhaya</span>
+            <span id="hdr-version" class="pill pill-ver">v0.2.0</span>
+          </div>
+          <div class="brand-sub">Authorized BAS & Closed-Loop Purple Team Validation (Raksa L1-L7)</div>
+        </div>
+      </div>
+
+      <nav class="segmented" aria-label="Workspace mode">
+        <button id="mode-simple" class="seg-btn active" type="button">Simple</button>
+        <button id="mode-pro" class="seg-btn" type="button">Pro</button>
+        <button id="mode-guide" class="seg-btn" type="button">Guide</button>
+      </nav>
+
+      <div class="top-actions">
+        <div id="doctor-pill" class="pill pill-doctor">Checking Raksa...</div>
+        <button id="theme-toggle" class="btn btn-glass" type="button">Light Glass</button>
+      </div>
+    </header>
+
+    <section id="auth-banner" class="glass auth-card hidden">
+      <div>
+        <strong>Session Token Required</strong>
+        <p class="muted">Paste the local startup token printed by <code>ancalagon ui</code> to unlock interactive BAS runs.</p>
+      </div>
+      <div class="auth-form">
+        <input id="token-input" class="input" type="password" placeholder="Enter session token">
+        <button id="token-submit" class="btn btn-primary" type="button">Unlock</button>
+      </div>
+    </section>
+
+    <section id="status-bar" class="glass status-strip">
+      <span id="status-dot" class="dot dot-idle"></span>
+      <span id="status-text">Ready. Pick a campaign or inspect Raksa readiness below.</span>
+      <span id="status-meta" class="muted mono"></span>
+    </section>
+
+    <!-- SIMPLE + PRO SHARED SUMMARY HERO -->
+    <main id="view-dashboard" class="stack">
+      <section class="glass hero-grid">
+        <div class="hero-left">
+          <div class="eyebrow">Closed-Loop Raksa Detection Scorecard</div>
+          <h1 id="hero-title">Campaign: baseline</h1>
+          <p id="hero-subtitle" class="muted">62 calibrated MITRE ATT&amp;CK &amp; benign control scenarios mapped across L1-L7.</p>
+          <div class="quick-actions" id="simple-launchers">
+            <button id="run-full-btn" class="btn btn-primary" type="button">Run Full L1-L7 Audit (62)</button>
+            <button id="run-quick-btn" class="btn btn-glass" type="button">Fast Smoke Check (7)</button>
+            <button id="run-evasion-btn" class="btn btn-glass" type="button">WAF &amp; Evasion Stress</button>
+          </div>
+        </div>
+
+        <div class="hero-gauge">
+          <svg id="tpr-svg" class="gauge-svg" viewBox="0 0 120 120" aria-label="Detection rate gauge">
+            <circle class="gauge-track" cx="60" cy="60" r="48"></circle>
+            <circle id="gauge-arc" class="gauge-fill" cx="60" cy="60" r="48" stroke-dasharray="301.6" stroke-dashoffset="301.6" transform="rotate(-90 60 60)"></circle>
+            <text id="gauge-pct" class="gauge-text" x="60" y="58" text-anchor="middle">0.0%</text>
+            <text class="gauge-sub" x="60" y="75" text-anchor="middle">TPR</text>
+          </svg>
+          <div id="grade-box" class="grade-box grade-idle">-</div>
+        </div>
+      </section>
+
+      <section class="kpi-grid">
+        <article class="glass kpi-card">
+          <div class="kpi-label">Passed Scenarios</div>
+          <div id="kpi-passed" class="kpi-value">0 / 62</div>
+          <div class="kpi-sub">Positive attacks + benign controls</div>
+        </article>
+        <article class="glass kpi-card">
+          <div class="kpi-label">True Positive Rate</div>
+          <div id="kpi-tpr" class="kpi-value">0.0%</div>
+          <div id="kpi-pos-sub" class="kpi-sub">0 of 0 positive caught</div>
+        </article>
+        <article class="glass kpi-card">
+          <div class="kpi-label">False Positive Rate</div>
+          <div id="kpi-fpr" class="kpi-value">0.0%</div>
+          <div id="kpi-benign-sub" class="kpi-sub">0 of 0 benign clean</div>
+        </article>
+        <article class="glass kpi-card">
+          <div class="kpi-label">Mean Detection Latency</div>
+          <div id="kpi-latency" class="kpi-value">0 ms</div>
+          <div id="kpi-gaps-sub" class="kpi-sub">Open gaps: 0</div>
+        </article>
+      </section>
+
+      <section class="glass panel">
+        <div class="panel-head">
+          <h2>Layer 1-7 Raksa Detection Matrix</h2>
+          <div class="export-bar pro-only">
+            <button class="btn btn-small export-btn" data-fmt="json" type="button">JSON</button>
+            <button class="btn btn-small export-btn" data-fmt="markdown" type="button">Markdown</button>
+            <button class="btn btn-small export-btn" data-fmt="sarif" type="button">SARIF 2.1.0</button>
+            <button class="btn btn-small export-btn" data-fmt="navigator" type="button">ATT&amp;CK Navigator</button>
+            <button class="btn btn-small export-btn" data-fmt="html" type="button">Offline HTML</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Layer</th><th>Raksa Binary</th><th>Passed</th><th>Detection Bar</th><th>TPR</th><th>FPR</th><th>Avg Latency</th>
+              </tr>
+            </thead>
+            <tbody id="layers-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="glass panel">
+        <div class="panel-head">
+          <h2>Open Gaps &amp; Raksa Fix Queue</h2>
+          <span id="gaps-pill" class="pill pill-clean">0 Open Gaps</span>
+        </div>
+        <div id="gaps-container" class="gaps-list"></div>
+      </section>
+
+      <!-- PRO ONLY WORKBENCH PANELS -->
+      <section class="glass panel pro-only">
+        <div class="panel-head">
+          <h2>MITRE ATT&amp;CK Coverage Heatmap</h2>
+          <span id="attack-summary" class="muted mono"></span>
+        </div>
+        <div id="attack-grid" class="attack-grid"></div>
+      </section>
+
+      <section class="glass panel pro-only">
+        <div class="panel-head">
+          <h2>Scenario Explorer (Expected vs Detected)</h2>
+          <div class="filters">
+            <select id="filter-layer" class="input input-sm" aria-label="Filter layer">
+              <option value="">All Layers (L1-L7)</option>
+              <option value="l1">L1 Network</option>
+              <option value="l2">L2 Host</option>
+              <option value="l3">L3 Web / WAF</option>
+              <option value="l4">L4 DevSecOps</option>
+              <option value="l5">L5 IoC / Malware</option>
+              <option value="l6">L6 SIEM</option>
+              <option value="l7">L7 Orchestrator</option>
+            </select>
+            <select id="filter-mode" class="input input-sm" aria-label="Filter mode">
+              <option value="">All Modes</option>
+              <option value="positive">Positive Simulations</option>
+              <option value="benign_control">Benign Controls</option>
+            </select>
+            <input id="filter-query" class="input input-sm" type="search" placeholder="Search ID, MITRE, tag...">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID &amp; Scenario</th><th>Layer</th><th>MITRE</th><th>Mode</th><th>Status</th><th>Triggered Rules</th><th>Latency</th><th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="scenarios-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="glass panel pro-only">
+        <div class="panel-head">
+          <h2>SHA-256 Hash-Chained Ledger</h2>
+          <span id="history-badge" class="pill">Checking chain...</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Seq</th><th>Timestamp</th><th>Campaign</th><th>Grade</th><th>TPR</th><th>FPR</th><th>Scenarios</th><th>Gaps</th>
+              </tr>
+            </thead>
+            <tbody id="history-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- BUILT-IN USER GUIDE -->
+    <main id="view-guide" class="stack">
+      <section class="glass panel guide-grid">
+        <div class="guide-block">
+          <div class="eyebrow">Beginner Guide</div>
+          <h2>1. What Does Ancalagon Do?</h2>
+          <p>Ancalagon runs <strong>non-destructive fire drills</strong> against your local <strong>Raksa Security Suite (L1-L7)</strong>. Every test synthesizes a safe sample inside a temporary sandbox folder, calls the matching Raksa binary, checks whether the expected rule fired, and deletes the sandbox right away.</p>
+        </div>
+        <div class="guide-block">
+          <div class="eyebrow">Accuracy Calibration</div>
+          <h2>2. Positive vs Benign Controls</h2>
+          <p>Real detection engineering needs both precision and recall. Ancalagon pairs <strong>53 positive attack simulations</strong> (measuring Detection Rate / TPR) with <strong>9 benign negative controls</strong> (measuring False Positive Rate / FPR so normal traffic stays silent).</p>
+        </div>
+        <div class="guide-block">
+          <div class="eyebrow">Navigation</div>
+          <h2>3. Simple vs Pro Mode</h2>
+          <p><strong>Simple Mode</strong> highlights overall Grade, one-click stress tests, layer health, and plain remediation items. Switch to <strong>Pro Mode</strong> anytime for the MITRE ATT&amp;CK Heatmap, single-scenario execution, SARIF / Navigator exports, and SHA-256 history auditing.</p>
+        </div>
+        <div class="guide-block">
+          <div class="eyebrow">CLI Alias &amp; Automation</div>
+          <h2>4. Short Alias bhaya &amp; 12-Tool MCP</h2>
+          <p>Prefer shorter typing? Install or symlink the binary as <code>bhaya</code> (<code>bhaya verify --campaign full</code>). Automated coding workflows can also connect over stdio JSON-RPC via <code>ancalagon mcp</code> with 12 scoped tools and a 2 MiB frame cap.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

@@ -333,7 +333,195 @@ waivers:
 		polPath, err := env.WriteFile(".raksa.yml", []byte(pol), 0o600)
 		return PreparedTarget{TargetPath: repPath, AuxPath: polPath}, err
 
+	// --- v0.2.0 Extended Scenarios (L1-L7) ---
+	case "synth_ufw_udp_sweep":
+		var b strings.Builder
+		ports := []int{53, 67, 69, 111, 123, 137, 161, 389, 500, 1900, 5353, 11211}
+		for i, p := range ports {
+			fmt.Fprintf(&b, "Nov 28 11:00:%02d edge-fw kernel: [600.%d] [UFW BLOCK] IN=eth0 OUT= SRC=198.51.100.91 DST=192.0.2.10 PROTO=UDP SPT=%d DPT=%d LEN=40\n", i+1, i+1, 45000+i, p)
+		}
+		path, err := env.WriteFile("ufw_udp_sweep.log", []byte(b.String()), 0o600)
+		return PreparedTarget{TargetPath: path}, err
+
+	case "synth_cleartext_ftp_policy":
+		yml := "version: \"1\"\nhost_role: fileserver\nallowed_ports:\n  - port: 21\n    protocol: tcp\n    service: ftp\n    allowed_binds: [\"0.0.0.0\"]\n"
+		path, err := env.WriteFile("netguard-ftp.yml", []byte(yml), 0o600)
+		return PreparedTarget{TargetPath: path}, err
+
+	case "synth_sshd_forwarding_weak":
+		cfg := "Port 22\nPermitRootLogin no\nPasswordAuthentication no\nX11Forwarding yes\nAllowTcpForwarding yes\nMaxAuthTries 10\nClientAliveInterval 900\n"
+		path, err := env.WriteFile("sshd_forwarding.conf", []byte(cfg), 0o600)
+		return PreparedTarget{TargetPath: path}, err
+
+	case "synth_compose_hostnet_caps":
+		compose := "services:\n  edge:\n    image: myapp:1.2.3\n    network_mode: host\n    cap_add:\n      - SYS_ADMIN\n      - NET_ADMIN\n"
+		path, err := env.WriteFile("docker-compose.yml", []byte(compose), 0o600)
+		return PreparedTarget{TargetPath: path}, err
+
+	case "synth_compose_secret_env":
+		keyName := "API_SECRET_" + "KEY"
+		secretVal := "raksaVault" + "LiveToken8492"
+		compose := fmt.Sprintf("services:\n  api:\n    image: myapp:1.2.3\n    cap_drop:\n      - ALL\n    security_opt:\n      - no-new-privileges:true\n    environment:\n      %s: %q\n", keyName, secretVal)
+		path, err := env.WriteFile("docker-compose.yml", []byte(compose), 0o600)
+		return PreparedTarget{TargetPath: path}, err
+
+	case "synth_hardened_sshd":
+		cfg := "Port 2222\nProtocol 2\nPermitRootLogin no\nPasswordAuthentication no\nPermitEmptyPasswords no\nKbdInteractiveAuthentication no\nPubkeyAuthentication yes\nX11Forwarding no\nAllowAgentForwarding no\nAllowTcpForwarding no\nClientAliveInterval 300\nClientAliveCountMax 2\nMaxAuthTries 3\nLogLevel VERBOSE\n"
+		path, err := env.WriteFile("sshd_hardened.conf", []byte(cfg), 0o600)
+		return PreparedTarget{TargetPath: path}, err
+
+	case "synth_sqli_evasion_probe":
+		payload := strings.Join([]string{"/items?id=1%27", "/**/", "uNiOn", "/**/", "sElEcT", "%20null,version()--"}, "")
+		return PreparedTarget{InlineArg: payload}, nil
+
+	case "synth_proto_pollution_probe":
+		payload := strings.Join([]string{"{\"__", "proto__", "\":{\"isAdmin\":true},\"con", "structor\":{\"pro", "totype\":{\"role\":\"root\"}}}"}, "")
+		return PreparedTarget{InlineArg: payload}, nil
+
+	case "synth_ssti_jndi_probe":
+		payload := strings.Join([]string{"?tpl=", "{{7*7}}", "&lookup=$", "{jndi:", "ldap://127.0.0.1/probe}"}, "")
+		return PreparedTarget{InlineArg: payload}, nil
+
+	case "synth_nosql_probe":
+		payload := strings.Join([]string{"{\"user\":{\"$", "ne\":null},\"pin\":{\"$", "gt\":\"\"}}"}, "")
+		return PreparedTarget{InlineArg: payload}, nil
+
+	case "synth_xxe_probe":
+		payload := strings.Join([]string{"<?xml version=\"1.0\"?><!DOC", "TYPE foo [<!ENT", "ITY xxe SYS", "TEM \"file:///etc/passwd\">]><foo>&xxe;</foo>"}, "")
+		return PreparedTarget{InlineArg: payload}, nil
+
+	case "synth_crlf_probe":
+		payload := strings.Join([]string{"/redirect?next=home%0d%0aSet-", "Cookie:%20session=probe123"}, "")
+		return PreparedTarget{InlineArg: payload}, nil
+
+	case "synth_cors_cookie_http":
+		url, err := env.StartLoopbackHTTP(map[string]string{
+			"Strict-Transport-Security":        "max-age=31536000; includeSubDomains",
+			"Content-Security-Policy":          "default-src 'self'",
+			"X-Frame-Options":                  "DENY",
+			"X-Content-Type-Options":           "nosniff",
+			"Access-Control-Allow-Origin":      "*",
+			"Access-Control-Allow-Credentials": "true",
+			"Set-Cookie":                       "sid=ancalagonprobe; Path=/",
+		}, "cors-cookie-probe")
+		return PreparedTarget{HTTPURL: url}, err
+
+	case "synth_pem_private_key":
+		pem := strings.Join([]string{"-----BEGIN ", "RSA PRIVATE ", "KEY-----\nMIIEowIBAAKCAQEAancalagonProbeOnly\n-----END ", "RSA PRIVATE ", "KEY-----\n"}, "")
+		_, err := env.WriteFile("key.pem", []byte(pem), 0o600)
+		return PreparedTarget{TargetPath: env.RootDir}, err
+
+	case "synth_db_uri_secret":
+		uri := strings.Join([]string{"DATABASE_URL=post", "gres://dbadmin:", "RaksaVault981!@127.0.0.1:5432/appdb\n"}, "")
+		_, err := env.WriteFile("config.env", []byte(uri), 0o600)
+		return PreparedTarget{TargetPath: env.RootDir}, err
+
+	case "synth_gha_script_injection":
+		wf := "name: Issue Title Greet\non: [issues]\npermissions:\n  contents: read\njobs:\n  greet:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"${{ github.event.issue.title }}\"\n"
+		_, err := env.WriteFile(".github/workflows/issue.yml", []byte(wf), 0o600)
+		return PreparedTarget{TargetPath: env.RootDir}, err
+
+	case "synth_gitlab_ci_dind":
+		gl := "image: docker:latest\nservices:\n  - docker:dind\nvariables:\n  DOCKER_TLS_CERTDIR: \"\"\nbuild:\n  script:\n    - echo build\n"
+		_, err := env.WriteFile(".gitlab-ci.yml", []byte(gl), 0o600)
+		return PreparedTarget{TargetPath: env.RootDir}, err
+
+	case "synth_terraform_gcp_open":
+		tf := "resource \"google_compute_firewall\" \"ssh\" {\n  name    = \"open-ssh\"\n  network = \"default\"\n  allow {\n    protocol = \"tcp\"\n    ports    = [\"22\"]\n  }\n  source_ranges = [\"0.0.0.0/0\"]\n}\n"
+		_, err := env.WriteFile("gcp.tf", []byte(tf), 0o600)
+		return PreparedTarget{TargetPath: env.RootDir}, err
+
+	case "synth_svg_script_dropper":
+		svg := strings.Join([]string{"<svg xmlns=\"http://www.w3.org/2000/svg\"><sc", "ript>console.log(1)</sc", "ript></svg>\n"}, "")
+		_, err := env.WriteFile("diagram.svg", []byte(svg), 0o600)
+		return PreparedTarget{TargetPath: env.RootDir}, err
+
+	case "synth_nested_zip_depth":
+		cur := []byte("ancalagon nested archive probe payload\n")
+		curName := "payload.txt"
+		for level := 1; level <= 4; level++ {
+			nextBytes, err := zipWithSingleFile(curName, cur)
+			if err != nil {
+				return PreparedTarget{}, err
+			}
+			cur = nextBytes
+			curName = fmt.Sprintf("layer%d.zip", level)
+		}
+		_, err := env.WriteFile("nested_bomb.zip", cur, 0o600)
+		return PreparedTarget{TargetPath: env.RootDir}, err
+
+	case "synth_clean_zip":
+		data, err := zipWithSingleFile("readme.txt", []byte("Harmless project archive for baseline control.\n"))
+		if err != nil {
+			return PreparedTarget{}, err
+		}
+		_, err = env.WriteFile("clean.zip", data, 0o600)
+		return PreparedTarget{TargetPath: env.RootDir}, err
+
+	case "synth_password_spray_auth_log":
+		var b strings.Builder
+		users := []string{"alice", "bob", "charlie", "diana", "ops"}
+		for i, u := range users {
+			fmt.Fprintf(&b, "Nov 28 11:05:%02d app-02 sshd[%d]: Failed password for %s from 198.51.100.71 port %d ssh2\n", i+1, 3100+i, u, 52000+i)
+		}
+		path, err := env.WriteFile("spray_auth.log", []byte(b.String()), 0o600)
+		return PreparedTarget{TargetPath: path}, err
+
+	case "synth_http_5xx_spike_log":
+		var b strings.Builder
+		for i := 0; i < 6; i++ {
+			code := 502 + (i % 2)
+			fmt.Fprintf(&b, "198.51.100.72 - - [28/Nov/2026:11:06:%02d +0000] \"POST /api/checkout HTTP/1.1\" %d 512 \"-\" \"loadgen/1.0\"\n", i+1, code)
+		}
+		path, err := env.WriteFile("nginx_5xx.log", []byte(b.String()), 0o600)
+		return PreparedTarget{TargetPath: path}, err
+
+	case "synth_lateral_movement_reports":
+		hosts := []string{"web-01", "app-02", "db-03"}
+		tools := []string{"raksa-webshield", "raksa-hostguard", "raksa-netguard"}
+		layers := []string{"web-defense", "host-hardening", "network-defense"}
+		rules := []string{"WEB-306", "HOST-101", "NET-102"}
+		for i, h := range hosts {
+			rep := map[string]any{
+				"schema_version": "1.0",
+				"tool":           tools[i],
+				"layer":          layers[i],
+				"findings": []map[string]any{{
+					"id": fmt.Sprintf("lat-%d", i+1), "rule_id": rules[i], "layer": layers[i], "severity": "high",
+					"title": "Cross-host probe indicator", "target": h,
+					"evidence":  map[string]any{"src_ip": "198.51.100.99", "host": h},
+					"timestamp": fmt.Sprintf("2026-11-28T11:07:0%dZ", i+1),
+				}},
+			}
+			raw, _ := json.Marshal(rep)
+			if _, err := env.WriteFile(fmt.Sprintf("reports/node%d.json", i+1), raw, 0o600); err != nil {
+				return PreparedTarget{}, err
+			}
+		}
+		return PreparedTarget{TargetPath: filepath.Join(env.RootDir, "reports")}, nil
+
+	case "synth_l7_clean_reports":
+		rep := `{"schema_version":"1.0","tool":"raksa-pipeguard","layer":"devsecops","findings":[]}`
+		path, err := env.WriteFile("reports/clean.json", []byte(rep), 0o600)
+		return PreparedTarget{TargetPath: path}, err
+
 	default:
 		return PreparedTarget{}, fmt.Errorf("unknown generator action %q", action)
 	}
+}
+
+func zipWithSingleFile(name string, payload []byte) ([]byte, error) {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	fw, err := zw.Create(name)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := fw.Write(payload); err != nil {
+		return nil, err
+	}
+	if err := zw.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }

@@ -11,8 +11,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -20,6 +22,7 @@ import (
 	"github.com/luminariadev/ancalagon/internal/report"
 	"github.com/luminariadev/ancalagon/internal/scenarios"
 	"github.com/luminariadev/ancalagon/internal/schema"
+	"github.com/luminariadev/ancalagon/internal/server"
 	"github.com/luminariadev/ancalagon/internal/store"
 	"github.com/luminariadev/ancalagon/internal/verifier"
 )
@@ -67,6 +70,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return cmdScorecard(rest, true, stdout, stderr)
 	case "doctor":
 		return cmdDoctor(rest, stdout, stderr)
+	case "attack-matrix", "matrix":
+		return cmdAttackMatrix(rest, stdout, stderr)
+	case "ui", "web", "serve":
+		return cmdUI(rest, stdout, stderr)
 	case "history":
 		return cmdHistory(rest, stdout, stderr)
 	case "mcp":
@@ -103,6 +110,10 @@ func commonValueFlags() map[string]bool {
 		"--input":       true,
 		"-history":      true,
 		"--history":     true,
+		"-listen":       true,
+		"--listen":      true,
+		"-token":        true,
+		"--token":       true,
 		"-concurrency":  true,
 		"--concurrency": true,
 		"-timeout":      true,
@@ -743,6 +754,122 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
+func cmdAttackMatrix(args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("attack-matrix", stderr)
+	inputPath := fs.String("input", "", "Optional Scorecard JSON file to overlay verified PASS/BLIND_SPOT status")
+	custom := fs.String("custom", "", "Optional custom YAML scenario file or directory")
+	formatStr := fs.String("format", "table", "Output format (table | json | markdown | navigator)")
+	outPath := fs.String("output", "", "Optional output file path")
+	noColor := fs.Bool("no-color", false, "Disable ANSI terminal colors")
+	_ = fs.Bool("color", false, "Enable ANSI terminal colors when supported")
+
+	if err := fs.Parse(reorderArgs(args, commonValueFlags())); err != nil {
+		return exitErr
+	}
+
+	pool, err := loadScenarioPool(*custom)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return exitErr
+	}
+	var cardPtr *schema.Scorecard
+	if strings.TrimSpace(*inputPath) != "" {
+		raw, rerr := os.ReadFile(*inputPath)
+		if rerr != nil {
+			fmt.Fprintf(stderr, "error: read %s: %v\n", *inputPath, rerr)
+			return exitErr
+		}
+		var card schema.Scorecard
+		if uerr := json.Unmarshal(raw, &card); uerr != nil {
+			fmt.Fprintf(stderr, "error: parse scorecard %s: %v\n", *inputPath, uerr)
+			return exitErr
+		}
+		cardPtr = &card
+	}
+
+	mat := report.BuildAttackMatrix(pool, cardPtr)
+	effectiveNoColor := *noColor || strings.TrimSpace(*outPath) != ""
+	rendered, err := report.RenderAttackMatrix(mat, *formatStr, effectiveNoColor)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return exitErr
+	}
+	if err := writeOutputBytes(rendered, *outPath, stdout); err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return exitErr
+	}
+	return exitOK
+}
+
+func cmdUI(args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("ui", stderr)
+	listen := fs.String("listen", "127.0.0.1:18792", "Loopback bind address for Web UI")
+	binDir := fs.String("bin-dir", "", "Directory containing compiled Raksa binaries")
+	custom := fs.String("custom", "", "Optional custom YAML scenario file or directory")
+	historyPath := fs.String("history", "", "Custom history store path (default ~/.ancalagon/sim-runs.ndjson)")
+	inputPath := fs.String("input", "", "Optional JSON Scorecard file to preload into the UI")
+	token := fs.String("token", "", "Explicit session bearer token (auto-generated when omitted)")
+	noAuth := fs.Bool("no-auth", false, "Disable token authentication for local single-user preview")
+	allowRemote := fs.Bool("allow-remote", false, "Allow non-loopback listen address")
+	noOpen := fs.Bool("no-open", false, "Do not launch system browser automatically")
+	concurrency := fs.Int("concurrency", 4, "Concurrent BAS execution workers")
+	timeout := fs.Duration("timeout", 20*time.Second, "Per-scenario verification timeout")
+
+	if err := fs.Parse(reorderArgs(args, commonValueFlags())); err != nil {
+		return exitErr
+	}
+
+	srv, err := server.New(server.Config{
+		ListenAddr:  *listen,
+		BinDir:      *binDir,
+		CustomPath:  *custom,
+		HistoryPath: *historyPath,
+		InputCard:   *inputPath,
+		Token:       *token,
+		NoAuth:      *noAuth,
+		AllowRemote: *allowRemote,
+		Concurrency: *concurrency,
+		Timeout:     *timeout,
+	})
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return exitErr
+	}
+
+	url := "http://" + srv.ListenAddr() + "/"
+	fmt.Fprintf(stdout, "Ancalagon Glass Web UI v%s listening at %s\n", schema.Version, url)
+	if srv.Token() != "" {
+		fmt.Fprintf(stdout, "Session Token: %s\n", srv.Token())
+	} else {
+		fmt.Fprintln(stdout, "Auth: disabled (--no-auth local preview mode)")
+	}
+
+	if !*noOpen {
+		openLocalBrowser(url)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	if err := srv.ListenAndServe(ctx); err != nil {
+		fmt.Fprintf(stderr, "error: ui server failed: %v\n", err)
+		return exitErr
+	}
+	return exitOK
+}
+
+func openLocalBrowser(targetURL string) {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("cmd", "/c", "start", "", targetURL)
+	case "darwin":
+		cmd = exec.Command("open", targetURL)
+	default:
+		cmd = exec.Command("xdg-open", targetURL)
+	}
+	_ = cmd.Start()
+}
+
 func printHelp(w io.Writer) {
 	fmt.Fprintf(w, `%s v%s (short alias: %s)
 Authorized Breach & Attack Simulation (BAS) & Closed-Loop Purple Team Validator (L1-L7)
@@ -752,19 +879,21 @@ USAGE:
   bhaya <command> [flags]      (optional short alias)
 
 COMMANDS:
-  doctor       Check availability & SHA-256 of Raksa L1-L7 binaries
-  list         List embedded and custom BAS scenarios (L1-L7)
-  describe     Show full details, MITRE tags, and safety guardrails for one scenario
-  run          Execute one isolated BAS scenario and verify Raksa detection
-  campaign     Execute a curated campaign (quick, web-waf, devsecops, host, killchain, benign, l1..l7)
-  verify       Run full closed-loop L1-L7 BAS verification against Raksa
-  scorecard    Render a Scorecard (live campaign or --input scorecard.json) in table/json/markdown/html
-  gaps         Display Raksa detection gaps mapped to target repositories
-  history      Show and verify SHA-256 hash-chained BAS simulation runs
-  mcp          Start the 10-tool stdio JSON-RPC 2.0 MCP server
-  init         Generate a starter custom BAS YAML scenario file
-  version      Show version metadata
-  help         Show this help screen
+  doctor         Check availability & SHA-256 of Raksa L1-L7 binaries
+  list           List embedded and custom BAS scenarios (L1-L7)
+  describe       Show full details, MITRE tags, and safety guardrails for one scenario
+  run            Execute one isolated BAS scenario and verify Raksa detection
+  campaign       Execute a curated campaign (quick, web-waf, devsecops, host, killchain, evasion, benign, l1..l7)
+  verify         Run full closed-loop L1-L7 BAS verification against Raksa
+  scorecard      Render a Scorecard (live or --input json) in table/json/markdown/html/sarif
+  gaps           Display Raksa detection gaps mapped to target repositories
+  attack-matrix  Export MITRE ATT&CK coverage heatmap or Navigator v4.5 layer JSON
+  ui             Launch embedded Apple Liquid Glass Web Workbench (Simple, Pro, Guide)
+  history        Show and verify SHA-256 hash-chained BAS simulation runs
+  mcp            Start the 12-tool stdio JSON-RPC 2.0 MCP server
+  init           Generate a starter custom BAS YAML scenario file
+  version        Show version metadata
+  help           Show this help screen
 
 EXIT CODES:
   0  Verification passed cleanly (or --fail-on-gap not triggered)
@@ -774,8 +903,8 @@ EXIT CODES:
 EXAMPLES:
   ancalagon doctor
   ancalagon list --layer l4
-  ancalagon verify --campaign full --format table
-  ancalagon verify --campaign full --format html --output scorecard.html
-  ancalagon gaps --fail-on-gap
+  ancalagon verify --campaign full --format sarif --output scorecard.sarif
+  ancalagon attack-matrix --format navigator --output coverage.navigator.json
+  ancalagon ui --no-auth
 `, schema.ToolName, schema.Version, schema.AliasName)
 }

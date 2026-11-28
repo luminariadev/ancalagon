@@ -1,6 +1,6 @@
 # Architecture
 
-Ancalagon is a single static Go binary (`CGO_ENABLED=0`) with one external dependency (`gopkg.in/yaml.v3`) for deterministic scenario parsing. All 37 built-in L1-L7 YAML scenarios are compiled directly into the executable via `go:embed`.
+Ancalagon is a single static Go binary (`CGO_ENABLED=0`) with one external dependency (`gopkg.in/yaml.v3`) for deterministic scenario parsing. All 62 built-in L1-L7 YAML scenarios and the Apple Liquid Glass Web UI assets are compiled directly into the executable via `go:embed`.
 
 ---
 
@@ -8,16 +8,18 @@ Ancalagon is a single static Go binary (`CGO_ENABLED=0`) with one external depen
 
 | Path | Responsibility |
 |---|---|
-| `cmd/ancalagon/main.go` | CLI entrypoint (`list`, `describe`, `run`, `campaign`, `verify`, `scorecard`, `gaps`, `doctor`, `history`, `mcp`, `init`, `version`, `help`) and deterministic exit codes (`0`, `1`, `2`) |
-| `scenarios/` | Embedded L1-L7 YAML scenario packs (`l1_network.yaml` .. `l7_orchestrator.yaml`) exposed via `embed.FS` |
+| `cmd/ancalagon/main.go` | CLI entrypoint (`list`, `describe`, `run`, `campaign`, `verify`, `scorecard`, `gaps`, `attack-matrix`, `ui`, `doctor`, `history`, `mcp`, `init`, `version`, `help`) and deterministic exit codes (`0`, `1`, `2`) |
+| `scenarios/` | Embedded L1-L7 YAML scenario packs (`l1_network.yaml` .. `l7_orchestrator.yaml`, 62 total scenarios) exposed via `embed.FS` |
 | `internal/schema` | Data contracts (`Scenario`, `ScenarioOutcome`, `GapItem`, `LayerStat`, `Scorecard`, `DoctorToolStatus`), Raksa catalog, and grading math |
 | `internal/safety` | Fail-closed sandbox path guard (`ValidateSandboxPath`) and URL/lab scope enforcer (`ValidateTargetURL`, `CheckScope`) |
-| `internal/scenarios` | YAML loader, safety invariant checks (`non_destructive && sandbox_only`), keyword/layer filter, and campaign resolver |
+| `internal/scenarios` | YAML loader, safety invariant checks (`non_destructive && sandbox_only`), keyword/layer filter, and campaign resolver (`full`, `quick`, `evasion`, etc.) |
 | `internal/sandbox` | Isolated per-scenario temp workspace lifecycle, loopback HTTP server, and runtime synthetic artifact generators (`synth_*`) |
 | `internal/verifier` | Binary resolution (`doctor`), 15 Raksa CLI drivers, expectation evaluator (`PASS`, `BLIND_SPOT`, `FALSE_POSITIVE`, `SLOW_DETECTION`, `TOOL_MISSING`, `TOOL_ERROR`), and worker pool |
 | `internal/store` | Thread-safe append, query, and SHA-256 hash-chain verifier over `~/.ancalagon/sim-runs.ndjson` |
-| `internal/report` | Renderers for terminal Unicode box `table` (`NO_COLOR`-aware), `json`, `markdown`, and offline dark glass `html` |
-| `internal/mcphub` | Bounded 2 MiB stdio JSON-RPC 2.0 MCP server exposing 10 tools and caching the active Scorecard |
+| `internal/report` | Renderers for terminal `table`, `json`, `markdown`, offline dark glass `html`, OASIS `sarif` 2.1.0, and ATT&CK Matrix / Navigator v4.5 (`attack.go`) |
+| `internal/webui` | Embedded zero-dependency Apple Liquid Glass UI (`index.html`, `styles.css`, `app.js`) with Simple, Pro, and Guide modes |
+| `internal/server` | Hardened loopback HTTP server (`127.0.0.1:18792`, `100/100` CSP, bearer/cookie auth, SSE telemetry) |
+| `internal/mcphub` | Bounded 2 MiB stdio JSON-RPC 2.0 MCP server exposing 12 tools and caching the active Scorecard |
 
 ---
 

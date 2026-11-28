@@ -38,3 +38,24 @@ scenarios:
     expectations:
       expected_rules: [PIPE-001]
       max_latency_ms: 5000
+
+  - id: ANC-L7-BENIGN
+    name: Clean Multi-Layer Orchestrator Baseline Control
+    layer: l7
+    raksa_tool: raksa
+    mode: benign_control
+    category: False-Positive Calibration
+    mitre_attack: BENIGN
+    mitre_d3fend: D3-SCA
+    description: Feeds clean Schema v1 reports with zero upstream findings into raksa scan --from-reports to verify clean 100/100 aggregation.
+    tags: [orchestrator, benign, fpr, l7]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Static clean JSON report in isolated temp sandbox.
+    driver: raksa_from_reports
+    action: synth_l7_clean_reports
+    expectations:
+      expect_clean: true
+      forbidden_rules: [NET-001, HOST-101, PIPE-001]
+      max_latency_ms: 5000

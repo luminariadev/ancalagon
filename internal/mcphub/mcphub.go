@@ -1,5 +1,5 @@
 // Package mcphub implements Ancalagon's stdio JSON-RPC 2.0 Model Context Protocol (MCP) server,
-// exposing 10 safe-by-design BAS & closed-loop Raksa verification tools.
+// exposing 12 safe-by-design BAS & closed-loop Raksa verification tools.
 package mcphub
 
 import (
@@ -274,7 +274,7 @@ func (h *Hub) handleRequest(ctx context.Context, req rpcRequest) (rpcResponse, b
 	}
 }
 
-// ToolDefinitions returns all 10 Ancalagon MCP tools exposed over JSON-RPC.
+// ToolDefinitions returns all 12 Ancalagon MCP tools exposed over JSON-RPC.
 func ToolDefinitions() []toolDefinition {
 	return []toolDefinition{
 		{
@@ -368,6 +368,24 @@ func ToolDefinitions() []toolDefinition {
 				"limit":        intProp("Maximum recent runs to return (default: 10)."),
 			}),
 		},
+		{
+			Name:        "ancalagon_attack_matrix",
+			Description: "Build MITRE ATT&CK technique coverage matrix (table, json, markdown, or Navigator v4.5 layer JSON) joined with active verification outcomes.",
+			InputSchema: objectSchema(map[string]any{
+				"format":               stringProp("Output format: json, table, markdown, or navigator (default: json)."),
+				"custom_path":          stringProp("Optional local YAML file or directory of custom scenarios."),
+				"use_cached_scorecard": boolProp("Overlay cached verification status onto techniques (default: true)."),
+			}),
+		},
+		{
+			Name:        "ancalagon_export_sarif",
+			Description: "Export BAS verification gaps and findings as OASIS SARIF 2.1.0 JSON for GitHub Code Scanning and L7 orchestrators.",
+			InputSchema: objectSchema(map[string]any{
+				"campaign":    stringProp("Optional campaign preset to run if no Scorecard is cached yet (default: quick)."),
+				"bin_dir":     stringProp("Optional directory containing compiled Raksa binaries."),
+				"custom_path": stringProp("Optional custom scenario YAML path."),
+			}),
+		},
 	}
 }
 
@@ -394,6 +412,10 @@ func (h *Hub) DispatchTool(ctx context.Context, name string, rawArgs json.RawMes
 		return h.toolGapReport(ctx, rawArgs)
 	case "ancalagon_verify_history":
 		return h.toolVerifyHistory(rawArgs)
+	case "ancalagon_attack_matrix":
+		return h.toolAttackMatrix(rawArgs)
+	case "ancalagon_export_sarif":
+		return h.toolExportSARIF(ctx, rawArgs)
 	default:
 		return errToolResult(fmt.Sprintf("unknown MCP tool %q", name))
 	}
@@ -674,6 +696,86 @@ func (h *Hub) toolVerifyHistory(rawArgs json.RawMessage) callToolResult {
 		"reason":       reason,
 		"recent_runs":  entries,
 	})
+}
+
+func (h *Hub) toolAttackMatrix(rawArgs json.RawMessage) callToolResult {
+	var args struct {
+		Format             string `json:"format"`
+		CustomPath         string `json:"custom_path"`
+		UseCachedScorecard *bool  `json:"use_cached_scorecard"`
+	}
+	if err := decodeArgs(rawArgs, &args); err != nil {
+		return errToolResult(err.Error())
+	}
+	pool, err := h.loadScenarioPool(args.CustomPath)
+	if err != nil {
+		return errToolResult(err.Error())
+	}
+	useCached := true
+	if args.UseCachedScorecard != nil {
+		useCached = *args.UseCachedScorecard
+	}
+	var cardPtr *schema.Scorecard
+	if useCached {
+		if card, ok := h.cachedScorecard(); ok {
+			cardPtr = &card
+		}
+	}
+	mat := report.BuildAttackMatrix(pool, cardPtr)
+	fmtStr := coalesceStr(args.Format, "json")
+	rendered, err := report.RenderAttackMatrix(mat, fmtStr, true)
+	if err != nil {
+		return errToolResult(err.Error())
+	}
+	var structured any = mat
+	if strings.EqualFold(fmtStr, "navigator") || strings.EqualFold(fmtStr, "nav") {
+		var navObj map[string]any
+		if jerr := json.Unmarshal(rendered, &navObj); jerr == nil {
+			structured = navObj
+		}
+	}
+	return callToolResult{
+		Content:           []textContent{{Type: "text", Text: string(rendered)}},
+		StructuredContent: structured,
+	}
+}
+
+func (h *Hub) toolExportSARIF(ctx context.Context, rawArgs json.RawMessage) callToolResult {
+	var args struct {
+		Campaign   string `json:"campaign"`
+		BinDir     string `json:"bin_dir"`
+		CustomPath string `json:"custom_path"`
+	}
+	if err := decodeArgs(rawArgs, &args); err != nil {
+		return errToolResult(err.Error())
+	}
+	card, ok := h.cachedScorecard()
+	if !ok || strings.TrimSpace(args.Campaign) != "" {
+		campaign := coalesceStr(args.Campaign, "quick")
+		pool, lerr := h.loadScenarioPool(args.CustomPath)
+		if lerr != nil {
+			return errToolResult(lerr.Error())
+		}
+		selected, cerr := scenarios.ResolveCampaign(pool, campaign)
+		if cerr != nil {
+			return errToolResult(cerr.Error())
+		}
+		res := h.executeAndCache(ctx, campaign, selected, args.BinDir, h.cfg.Concurrency, false)
+		if res.IsError {
+			return res
+		}
+		card, _ = h.cachedScorecard()
+	}
+	sarifBytes, err := report.Render(card, report.FormatSARIF, true)
+	if err != nil {
+		return errToolResult(err.Error())
+	}
+	var sarifObj map[string]any
+	_ = json.Unmarshal(sarifBytes, &sarifObj)
+	return callToolResult{
+		Content:           []textContent{{Type: "text", Text: string(sarifBytes)}},
+		StructuredContent: sarifObj,
+	}
 }
 
 func (h *Hub) executeAndCache(ctx context.Context, campaign string, selected []schema.Scenario, binDir string, concurrency int, saveHistory bool) callToolResult {

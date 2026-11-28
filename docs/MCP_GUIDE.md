@@ -34,7 +34,7 @@ Protocol details:
 
 ---
 
-## Exposed Tools (10 Tools)
+## Exposed Tools (12 Tools)
 
 ### 1. `ancalagon_doctor`
 Inspects installed Raksa L1-L7 binaries (`ready`, `missing`, `error`), versions, paths, and SHA-256 checksums.
@@ -57,7 +57,7 @@ Executes one scenario by ID inside a self-cleaning temporary sandbox and checks 
 - **Arguments:** `scenario_id` (**required** string), `bin_dir` (optional string), `custom_path` (optional string), `save_history` (optional boolean, default `false`)
 
 ### 6. `ancalagon_run_campaign`
-Runs a campaign preset (`full`, `quick`, `web-waf`, `devsecops`, `host`, `killchain`, `benign`, or `l1`..`l7`) and caches the resulting Scorecard in the active session.
+Runs a campaign preset (`full`, `quick`, `evasion`, `web-waf`, `devsecops`, `host`, `killchain`, `benign`, or `l1`..`l7`) and caches the resulting Scorecard in the active session.
 - **Arguments:** `campaign` (optional string, default `quick`), `bin_dir` (optional string), `custom_path` (optional string), `concurrency` (optional integer), `save_history` (optional boolean)
 
 ### 7. `ancalagon_verify_raksa`
@@ -75,6 +75,14 @@ Lists structured `GapItem` detections (`blind_spot`, `false_positive`, `slow_det
 ### 10. `ancalagon_verify_history`
 Validates SHA-256 `prev_hash`/`entry_hash` integrity over `~/.ancalagon/sim-runs.ndjson` and returns recent runs.
 - **Arguments:** `history_path` (optional string), `limit` (optional integer, default `10`)
+
+### 11. `ancalagon_attack_matrix`
+Aggregates all scenarios into a MITRE ATT&CK coverage matrix or ATT&CK Navigator v4.5 JSON layer joined with active Scorecard statuses.
+- **Arguments:** `format` (optional `json` | `table` | `markdown` | `navigator`), `custom_path` (optional string), `use_cached_scorecard` (optional boolean, default `true`)
+
+### 12. `ancalagon_export_sarif`
+Exports cached or live BAS gap findings in OASIS SARIF 2.1.0 format for GitHub Code Scanning or L7 suite aggregation.
+- **Arguments:** `campaign` (optional string), `bin_dir` (optional string), `custom_path` (optional string)
 
 ---
 

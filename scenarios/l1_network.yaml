@@ -99,6 +99,46 @@ scenarios:
       any_of_rules: [NET-010, NET-011]
       max_latency_ms: 5000
 
+  - id: ANC-L1-006
+    name: UDP Port Sweep Simulation
+    layer: l1
+    raksa_tool: raksa-netguard
+    mode: positive
+    category: Network Discovery
+    mitre_attack: T1046
+    mitre_d3fend: D3-NTA
+    description: Replays blocked UDP probes from a single documentation IP across 12 service ports to test protocol-agnostic sweep detection.
+    tags: [network, udp, scan, l1]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Pure synthetic UFW log replay using RFC 5737 documentation IP addresses.
+    driver: netguard_log
+    action: synth_ufw_udp_sweep
+    expectations:
+      any_of_rules: [NET-101, NET-102]
+      max_latency_ms: 5000
+
+  - id: ANC-L1-007
+    name: Cleartext FTP Baseline Policy Violation
+    layer: l1
+    raksa_tool: raksa-netguard
+    mode: positive
+    category: Cleartext Protocol Exposure
+    mitre_attack: T1040
+    mitre_d3fend: D3-NI
+    description: Audits a temporary baseline policy allowing legacy FTP port 21 on wildcard binds to verify NET-011 enforcement.
+    tags: [network, baseline, cleartext, ftp, l1]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Audits a static YAML policy inside temp sandbox only.
+    driver: netguard_policy
+    action: synth_cleartext_ftp_policy
+    expectations:
+      expected_rules: [NET-011]
+      max_latency_ms: 5000
+
   - id: ANC-L1-BENIGN
     name: Normal Authorized Web Traffic Baseline
     layer: l1

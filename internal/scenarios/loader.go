@@ -195,13 +195,22 @@ func ResolveCampaign(all []schema.Scenario, campaign string) ([]schema.Scenario,
 		return append(Filter(all, "l2", "", ""), Filter(all, "l5", "", "")...), nil
 	case "killchain", "siem":
 		return append(Filter(all, "l6", "", ""), Filter(all, "l7", "", "")...), nil
+	case "evasion", "bypass", "mutation":
+		var out []schema.Scenario
+		for _, sc := range all {
+			hay := strings.ToLower(strings.Join(sc.Tags, " "))
+			if strings.Contains(hay, "evasion") || strings.Contains(hay, "bypass") || strings.Contains(hay, "mutation") || strings.Contains(hay, "supply-chain") {
+				out = append(out, sc)
+			}
+		}
+		return out, nil
 	case "benign", "fpr":
 		return Filter(all, "", schema.ModeBenignControl, ""), nil
 	default:
 		if norm, ok := schema.NormalizeLayer(c); ok {
 			return Filter(all, norm, "", ""), nil
 		}
-		return nil, fmt.Errorf("unknown campaign %q (expected full, quick, web-waf, devsecops, host, killchain, benign, or l1..l7)", campaign)
+		return nil, fmt.Errorf("unknown campaign %q (expected full, quick, web-waf, devsecops, host, killchain, evasion, benign, or l1..l7)", campaign)
 	}
 }
 

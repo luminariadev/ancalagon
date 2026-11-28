@@ -79,6 +79,67 @@ scenarios:
       expected_rules: [IOC-401]
       max_latency_ms: 5000
 
+  - id: ANC-L5-005
+    name: Active Script Marker Inside SVG Vector File
+    layer: l5
+    raksa_tool: raksa-iocscan
+    mode: positive
+    category: Scriptable Document Dropper
+    mitre_attack: T1059.007
+    mitre_d3fend: D3-FA
+    description: Generates an inert SVG document containing embedded script markers at runtime to validate IOC-209 detection.
+    tags: [ioc, svg, dropper, l5]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Static SVG text inspected offline without browser rendering.
+    driver: iocscan_dir
+    action: synth_svg_script_dropper
+    expectations:
+      expected_rules: [IOC-209]
+      max_latency_ms: 5000
+
+  - id: ANC-L5-006
+    name: Deeply Nested Zip-in-Zip Archive Depth Bomb
+    layer: l5
+    raksa_tool: raksa-iocscan
+    mode: positive
+    category: Archive Evasion & Exhaustion
+    mitre_attack: T1027
+    mitre_d3fend: D3-FA
+    description: Synthesizes a 4-layer nested archive wrapping a clean text file to validate bounded depth protection (IOC-402/IOC-403).
+    tags: [ioc, archive, evasion, nesting, l5]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Tiny sub-kilobyte nested ZIP inspected strictly in memory.
+    driver: iocscan_dir
+    action: synth_nested_zip_depth
+    expectations:
+      any_of_rules: [IOC-402, IOC-403]
+      max_latency_ms: 5000
+
+  - id: ANC-L5-BENIGN-ZIP
+    name: Benign Single-Layer Project ZIP Archive Control
+    layer: l5
+    raksa_tool: raksa-iocscan
+    mode: benign_control
+    category: False-Positive Calibration
+    mitre_attack: BENIGN
+    mitre_d3fend: D3-FA
+    description: Generates a clean flat ZIP containing harmless readme text to verify raksa-iocscan emits zero archive false positives.
+    tags: [ioc, archive, benign, fpr, l5]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Clean small ZIP fixture deleted right after verification.
+    driver: iocscan_dir
+    action: synth_clean_zip
+    expectations:
+      expect_clean: true
+      forbidden_rules: [IOC-401, IOC-402, IOC-403]
+      max_latency_ms: 5000
+
   - id: ANC-L5-BENIGN
     name: Clean Documentation & Config Corpus Control
     layer: l5

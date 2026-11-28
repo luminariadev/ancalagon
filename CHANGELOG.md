@@ -5,6 +5,15 @@ All notable changes to `ancalagon` (alias `bhaya`, Authorized BAS & Closed-Loop 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-11-28
+
+### Added
+- **62 Embedded BAS Scenarios (`scenarios/`)**: Expanded from 37 to **62 scenarios** across Layers 1-7 (**53 positive attack & evasion scenarios** + **9 benign negative controls**), covering UDP sweeps, FTP cleartext baselines, CIS SSH forwarding/crypto controls (`ANC-L2-BENIGN-SSH`), Docker Compose capabilities & literal secret env (`HOST-205`), WAF obfuscated SQLi evasion, Prototype Pollution (`WEB-304`), SSTI/JNDI (`WEB-307`), NoSQL (`WEB-308`), XXE (`WEB-309`), CRLF (`WEB-310`), wildcard CORS/Cookie audits (`WEB-101..104`), PEM keys (`PIPE-003`), database URIs (`PIPE-004`), GHA expression injection (`PIPE-402`), GitLab CI DinD (`PIPE-405/407`), GCP Terraform (`PIPE-305`), SVG droppers (`IOC-209`), 4-layer nested ZIP bombs (`IOC-403`), password sprays (`SIEM-003`), HTTP 5xx spikes (`SIEM-103`), multi-host lateral movement (`SIEM-203`), benign flat ZIPs (`ANC-L5-BENIGN-ZIP`), and clean orchestrator baselines (`ANC-L7-BENIGN`).
+- **Evasion Campaign Preset (`campaign evasion`)**: Dedicated stress-test preset targeting obfuscation, WAF bypass mutations, archive depth nesting, and CI/CD supply-chain attacks.
+- **Embedded Apple Liquid Glass Web UI (`ancalagon ui`, `internal/webui`, `internal/server`)**: Loopback-only HTTP server (`127.0.0.1:18792`) with bearer/cookie auth (`--no-auth` opt-out), `100/100 (A+)` strict CSP (zero inline scripts/styles), live SSE updates, Dark Glass & Light Glass themes, **Simple Mode**, **Pro Mode** (MITRE ATT&CK Heatmap, 62-row Scenario Explorer, Exports, History Ledger), and built-in **Guide**.
+- **SARIF 2.1.0 & MITRE ATT&CK Matrix / Navigator Export (`internal/report/sarif.go`, `attack.go`, `ancalagon attack-matrix`)**: Export BAS findings to OASIS SARIF `2.1.0` and MITRE ATT&CK Navigator v4.5 layers (`table`, `json`, `markdown`, `navigator`).
+- **12-Tool MCP Hub (`internal/mcphub`)**: Added `ancalagon_attack_matrix` and `ancalagon_export_sarif`.
+
 ## [0.1.0] - 2026-11-28
 
 ### Added

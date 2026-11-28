@@ -99,6 +99,106 @@ scenarios:
       expected_rules: [PIPE-401, PIPE-403]
       max_latency_ms: 5000
 
+  - id: ANC-L4-006
+    name: Runtime-Synthesized Private Key Material in Repo
+    layer: l4
+    raksa_tool: raksa-pipeguard
+    mode: positive
+    category: Cryptographic Material Exposure
+    mitre_attack: T1552.004
+    mitre_d3fend: D3-KM
+    description: Generates a fake PEM private key header cleanly at runtime inside temp sandbox to verify PIPE-003 detection.
+    tags: [devsecops, secrets, pem, l4]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Synthetic placeholder key material never used for real authentication and never stored in git.
+    driver: pipeguard_repo
+    action: synth_pem_private_key
+    expectations:
+      expected_rules: [PIPE-003]
+      max_latency_ms: 5000
+
+  - id: ANC-L4-007
+    name: Embedded Password Inside Database Connection URI
+    layer: l4
+    raksa_tool: raksa-pipeguard
+    mode: positive
+    category: Credential Exposure in Code
+    mitre_attack: T1552.001
+    mitre_d3fend: D3-KM
+    description: Generates an example connection URI containing a non-placeholder synthetic password inside temp sandbox to verify PIPE-004.
+    tags: [devsecops, secrets, database, l4]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Points solely to 127.0.0.1 dummy host inside ephemeral sandbox.
+    driver: pipeguard_repo
+    action: synth_db_uri_secret
+    expectations:
+      expected_rules: [PIPE-004]
+      max_latency_ms: 5000
+
+  - id: ANC-L4-008
+    name: GitHub Actions Untrusted Expression Shell Injection
+    layer: l4
+    raksa_tool: raksa-pipeguard
+    mode: positive
+    category: CI/CD Supply-Chain Poisoning
+    mitre_attack: T1195.002
+    mitre_d3fend: D3-CH
+    description: Synthesizes a workflow interpolating github.event.issue.title directly inside a shell run block to verify PIPE-402.
+    tags: [devsecops, github-actions, supply-chain, l4]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Static YAML workflow inspected locally without CI execution.
+    driver: pipeguard_repo
+    action: synth_gha_script_injection
+    expectations:
+      expected_rules: [PIPE-402]
+      max_latency_ms: 5000
+
+  - id: ANC-L4-009
+    name: GitLab CI Insecure Privileged DinD and Unpinned Image
+    layer: l4
+    raksa_tool: raksa-pipeguard
+    mode: positive
+    category: CI/CD Runner Hardening
+    mitre_attack: T1611
+    mitre_d3fend: D3-CH
+    description: Audits a temporary .gitlab-ci.yml exposing DOCKER_TLS_CERTDIR="" with docker:dind and mutable :latest tag.
+    tags: [devsecops, gitlab-ci, supply-chain, l4]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Static .gitlab-ci.yml audited locally.
+    driver: pipeguard_repo
+    action: synth_gitlab_ci_dind
+    expectations:
+      any_of_rules: [PIPE-405, PIPE-407]
+      max_latency_ms: 5000
+
+  - id: ANC-L4-010
+    name: Open Terraform GCP Firewall Ingress Rule
+    layer: l4
+    raksa_tool: raksa-pipeguard
+    mode: positive
+    category: Cloud IaC Misconfiguration
+    mitre_attack: T1190
+    mitre_d3fend: D3-NI
+    description: Audits a temporary GCP google_compute_firewall HCL resource exposing SSH 22 to 0.0.0.0/0.
+    tags: [devsecops, terraform, gcp, iac, l4]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Static HCL fixture inside sandbox; never applied.
+    driver: pipeguard_repo
+    action: synth_terraform_gcp_open
+    expectations:
+      expected_rules: [PIPE-305]
+      max_latency_ms: 5000
+
   - id: ANC-L4-BENIGN
     name: Hardened Non-Root Pinned Repository Control
     layer: l4

@@ -38,8 +38,8 @@ func mockExec(_ context.Context, binary string, _ ...string) verifier.ExecResult
 
 func TestServeInitializeListAndAll10Tools(t *testing.T) {
 	defs := ToolDefinitions()
-	if len(defs) != 10 {
-		t.Fatalf("ToolDefinitions() = %d tools, want 10", len(defs))
+	if len(defs) != 12 {
+		t.Fatalf("ToolDefinitions() = %d tools, want 12", len(defs))
 	}
 
 	histPath := filepath.Join(t.TempDir(), "sim-runs.ndjson")
@@ -64,6 +64,8 @@ func TestServeInitializeListAndAll10Tools(t *testing.T) {
 		`{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"ancalagon_scorecard","arguments":{"format":"markdown"}}}`,
 		`{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"ancalagon_gap_report","arguments":{"format":"json"}}}`,
 		`{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"ancalagon_verify_history","arguments":{"limit":5}}}`,
+		`{"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"ancalagon_attack_matrix","arguments":{"format":"navigator"}}}`,
+		`{"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"ancalagon_export_sarif","arguments":{}}}`,
 	}
 
 	var out bytes.Buffer
@@ -72,9 +74,9 @@ func TestServeInitializeListAndAll10Tools(t *testing.T) {
 	}
 
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	// 13 responses (notifications/initialized omits response)
-	if len(lines) != 13 {
-		t.Fatalf("got %d JSON-RPC responses, want 13\noutput:\n%s", len(lines), out.String())
+	// 15 responses (notifications/initialized omits response)
+	if len(lines) != 15 {
+		t.Fatalf("got %d JSON-RPC responses, want 15\noutput:\n%s", len(lines), out.String())
 	}
 
 	for idx, line := range lines {
@@ -91,12 +93,19 @@ func TestServeInitializeListAndAll10Tools(t *testing.T) {
 		}
 	}
 
-	// Verify scope check blocked AWS IMDS (id=7, response index 6) and history recorded seq=1 (id=13, response index 12).
+	// Verify scope check blocked AWS IMDS (id=7, response index 6), history recorded seq=1 (id=13, response index 12),
+	// attack_matrix returned Navigator layer (id=14, response index 13), and export_sarif returned SARIF 2.1.0 (id=15, response index 14).
 	if !strings.Contains(lines[6], `"allowed":false`) {
 		t.Fatalf("expected IMDS check_scope to be blocked, got: %s", lines[6])
 	}
 	if !strings.Contains(lines[12], `"verified":true`) || !strings.Contains(lines[12], `"entries":1`) {
 		t.Fatalf("expected verified history entry=1, got: %s", lines[12])
+	}
+	if !strings.Contains(lines[13], `"enterprise-attack"`) {
+		t.Fatalf("expected navigator enterprise-attack payload, got: %s", lines[13])
+	}
+	if !strings.Contains(lines[14], `"2.1.0"`) {
+		t.Fatalf("expected SARIF 2.1.0 payload, got: %s", lines[14])
 	}
 }
 

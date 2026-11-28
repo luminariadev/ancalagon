@@ -40,8 +40,8 @@ func TestCLIListDescribeAndInit(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &listed); err != nil {
 		t.Fatalf("invalid list json: %v", err)
 	}
-	if len(listed) != 6 {
-		t.Fatalf("expected 6 L4 scenarios, got %d", len(listed))
+	if len(listed) != 11 {
+		t.Fatalf("expected 11 L4 scenarios, got %d", len(listed))
 	}
 
 	out.Reset()
@@ -133,5 +133,23 @@ func TestCLIScorecardGapsAndHistory(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "verified=true") {
 		t.Fatalf("expected verified=true in history output: %s", out.String())
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if code := run([]string{"attack-matrix", "--input", cardPath, "--format", "navigator"}, strings.NewReader(""), &out, &errBuf); code != exitOK {
+		t.Fatalf("attack-matrix navigator exit=%d stderr=%s", code, errBuf.String())
+	}
+	if !strings.Contains(out.String(), `"enterprise-attack"`) {
+		t.Fatalf("expected navigator json output: %s", out.String())
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if code := run([]string{"scorecard", "--input", cardPath, "--format", "sarif"}, strings.NewReader(""), &out, &errBuf); code != exitOK {
+		t.Fatalf("scorecard sarif exit=%d stderr=%s", code, errBuf.String())
+	}
+	if !strings.Contains(out.String(), `"version": "2.1.0"`) {
+		t.Fatalf("expected sarif 2.1.0 output: %s", out.String())
 	}
 }

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Version = "v0.1.0",
+    [string]$Version = "v0.2.0",
     [string]$InstallDir = "$env:LOCALAPPDATA\Programs\ancalagon",
     [string]$Alias = ""
 )

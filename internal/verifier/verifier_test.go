@@ -22,7 +22,7 @@ func TestRunCampaignWithMockedRaksaTools(t *testing.T) {
 		switch binary {
 		case "/mock/raksa-netguard":
 			if len(args) > 0 && args[0] == "policy-check" {
-				return ExecResult{ExitCode: 2, Stdout: []byte(`{"findings":[{"rule_id":"NET-010"}]}`)}
+				return ExecResult{ExitCode: 2, Stdout: []byte(`{"findings":[{"rule_id":"NET-010"},{"rule_id":"NET-011"}]}`)}
 			}
 			for _, a := range args {
 				if contains(a, "benign") {
@@ -61,7 +61,7 @@ func TestRunCampaignWithMockedRaksaTools(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RunCampaign: %v", err)
 	}
-	if card.TotalScenarios != 6 || card.PassedCount != 6 || card.DetectionRatePct != 100 || card.FalsePositiveRatePct != 0 {
+	if card.TotalScenarios != 8 || card.PassedCount != 8 || card.DetectionRatePct != 100 || card.FalsePositiveRatePct != 0 {
 		t.Fatalf("unexpected L1 scorecard: %+v", card)
 	}
 	if card.Grade != "A+" {

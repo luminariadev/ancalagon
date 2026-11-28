@@ -43,15 +43,27 @@ jobs:
           go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
           "$(go env GOPATH)/bin/govulncheck" ./...
 
-      - name: Verify static build, CLI & MCP smoke checks
+      - name: Verify static build, CLI, SARIF, ATT&CK Matrix, MCP & Glass UI smoke checks
         run: |
           CGO_ENABLED=0 go build -trimpath -o /tmp/ancalagon ./cmd/ancalagon
           /tmp/ancalagon version
           /tmp/ancalagon doctor --format json > /dev/null
           /tmp/ancalagon list --format json | grep -q '"id": "ANC-L1-001"'
           /tmp/ancalagon describe ANC-L4-001 --format json | grep -q '"raksa_tool": "raksa-pipeguard"'
+          /tmp/ancalagon attack-matrix --format navigator | grep -q '"enterprise-attack"'
           /tmp/ancalagon init /tmp/custom.yaml --force
-          printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n' | /tmp/ancalagon mcp | grep -q 'ancalagon_verify_raksa'
+          printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n' | /tmp/ancalagon mcp | grep -q 'ancalagon_attack_matrix'
+
+          /tmp/ancalagon ui --listen 127.0.0.1:18792 --no-auth --no-open > /tmp/ancalagon-ui.log 2>&1 &
+          UI_PID=$!
+          trap 'kill "$UI_PID" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 20); do
+            if curl -fsS http://localhost:18792/healthz > /dev/null 2>&1; then
+              break
+            fi
+            sleep 0.25
+          done
+          curl -fsSI http://localhost:18792/ | grep -qi "Content-Security-Policy"
 
   docker-smoke:
     name: Distroless Container Build & Smoke Test

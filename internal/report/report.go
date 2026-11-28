@@ -22,6 +22,7 @@ const (
 	FormatJSON     Format = "json"
 	FormatMarkdown Format = "markdown"
 	FormatHTML     Format = "html"
+	FormatSARIF    Format = "sarif"
 )
 
 // ParseFormat normalizes user-supplied format flags.
@@ -35,8 +36,10 @@ func ParseFormat(raw string) (Format, error) {
 		return FormatMarkdown, nil
 	case "html", "htm":
 		return FormatHTML, nil
+	case "sarif":
+		return FormatSARIF, nil
 	default:
-		return "", fmt.Errorf("unsupported format %q (expected: table, json, markdown, html)", raw)
+		return "", fmt.Errorf("unsupported format %q (expected: table, json, markdown, html, sarif)", raw)
 	}
 }
 
@@ -66,6 +69,8 @@ func Render(card schema.Scorecard, format Format, noColor bool) ([]byte, error) 
 		return []byte(renderMarkdown(card)), nil
 	case FormatHTML:
 		return renderHTML(card)
+	case FormatSARIF:
+		return renderSARIF(card)
 	default:
 		return nil, fmt.Errorf("unsupported format %q", format)
 	}

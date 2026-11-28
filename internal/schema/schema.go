@@ -6,7 +6,7 @@ import "strings"
 
 var (
 	// Version is the semantic version of ancalagon; overridden at release time via ldflags.
-	Version = "0.1.0"
+	Version = "0.2.0"
 	// Commit is injected via ldflags when built in CI/release pipelines.
 	Commit = "dev"
 	// BuildDate is injected via ldflags when built in CI/release pipelines.

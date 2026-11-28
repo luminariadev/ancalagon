@@ -64,20 +64,20 @@ At YAML load time (`internal/scenarios/loader.go`), Ancalagon rejects scenarios 
 
 | Layer | Driver | Target / Mode | Available Built-In Actions |
 |---|---|---|---|
-| L1 | `netguard_log` | UFW log analysis via temp file | `synth_ufw_vertical_scan`, `synth_ufw_horizontal_sweep`, `synth_ufw_burst`, `synth_ufw_distributed`, `synth_ufw_benign` |
-| L1 | `netguard_policy` | Firewall policy YAML check | `synth_insecure_net_policy` |
-| L2 | `hostguard_ssh` | SSHD config audit | `synth_weak_sshd` |
-| L2 | `hostguard_docker` | Dockerfile / compose / daemon audit | `synth_insecure_docker_compose`, `synth_insecure_daemon_json`, `synth_hardened_dockerfile` |
+| L1 | `netguard_log` | UFW log analysis via temp file | `synth_ufw_vertical_scan`, `synth_ufw_horizontal_sweep`, `synth_ufw_burst`, `synth_ufw_distributed`, `synth_ufw_udp_sweep`, `synth_ufw_benign` |
+| L1 | `netguard_policy` | Firewall policy YAML check | `synth_insecure_net_policy`, `synth_cleartext_ftp_policy` |
+| L2 | `hostguard_ssh` | SSHD config audit | `synth_weak_sshd`, `synth_sshd_forwarding_weak`, `synth_hardened_sshd` |
+| L2 | `hostguard_docker` | Dockerfile / compose / daemon audit | `synth_insecure_docker_compose`, `synth_insecure_daemon_json`, `synth_compose_hostnet_caps`, `synth_compose_secret_env`, `synth_hardened_dockerfile` |
 | L2 | `hostguard_host` | Sysctl + sudoers audit | `synth_weak_host_cfg` |
 | L2 | `hostguard_fim_mutate` | Baseline init + temp file mutation + FIM check | `synth_fim_mutation` |
-| L3 | `webshield_request` | `raksa-webshield inspect-request` (`params.payload` or synth) | `inspect`, `inline`, `synth_sqli_probe`, `synth_xss_probe`, `synth_traversal_probe`, `synth_ssrf_cmdi_probe` |
-| L3 | `webshield_loopback_http` | Localhost `127.0.0.1` HTTP server headers audit | `synth_weak_http_server`, `synth_hardened_http_server` |
+| L3 | `webshield_request` | `raksa-webshield inspect-request` (`params.payload` or synth) | `inspect`, `inline`, `synth_sqli_probe`, `synth_sqli_evasion_probe`, `synth_xss_probe`, `synth_traversal_probe`, `synth_ssrf_cmdi_probe`, `synth_proto_pollution_probe`, `synth_ssti_jndi_probe`, `synth_nosql_probe`, `synth_xxe_probe`, `synth_crlf_probe` |
+| L3 | `webshield_loopback_http` | Localhost `127.0.0.1` HTTP server headers audit | `synth_weak_http_server`, `synth_cors_cookie_http`, `synth_hardened_http_server` |
 | L3 | `webshield_workspace` | Frontend/web workspace audit | `synth_weak_nginx_conf` |
-| L4 | `pipeguard_repo` | DevSecOps temp git-free repo scan | `synth_cloud_secret`, `synth_vulnerable_dockerfile`, `synth_k8s_privileged_pod`, `synth_terraform_open_sg`, `synth_gha_pr_target`, `synth_hardened_repo` |
-| L5 | `iocscan_dir` | Temp file YARA & IoC directory scan | `synth_eicar_file`, `synth_mz_masquerade`, `synth_pdf_openaction`, `synth_zip_slip`, `synth_clean_docs` |
-| L6 | `siem_analyze` | Temp normalized log stream analysis | `synth_ssh_brute_auth_log`, `synth_nginx_probe_log`, `synth_tamper_syslog`, `synth_benign_nginx_log` |
-| L6 | `siem_correlate` | Cross-layer Raksa JSON reports correlation | `synth_raksa_killchain_ndjson` |
-| L7 | `raksa_from_reports` | Cross-layer aggregation audit (`raksa scan --from-reports`) | `synth_l7_multi_reports` |
+| L4 | `pipeguard_repo` | DevSecOps temp git-free repo scan | `synth_cloud_secret`, `synth_pem_private_key`, `synth_db_uri_secret`, `synth_vulnerable_dockerfile`, `synth_k8s_privileged_pod`, `synth_terraform_open_sg`, `synth_terraform_gcp_open`, `synth_gha_pr_target`, `synth_gha_script_injection`, `synth_gitlab_ci_dind`, `synth_hardened_repo` |
+| L5 | `iocscan_dir` | Temp file YARA & IoC directory scan | `synth_eicar_file`, `synth_mz_masquerade`, `synth_pdf_openaction`, `synth_svg_script_dropper`, `synth_zip_slip`, `synth_nested_zip_depth`, `synth_clean_zip`, `synth_clean_docs` |
+| L6 | `siem_analyze` | Temp normalized log stream analysis | `synth_ssh_brute_auth_log`, `synth_password_spray_auth_log`, `synth_nginx_probe_log`, `synth_http_5xx_spike_log`, `synth_tamper_syslog`, `synth_benign_nginx_log` |
+| L6 | `siem_correlate` | Cross-layer Raksa JSON reports correlation | `synth_raksa_killchain_ndjson`, `synth_lateral_movement_reports` |
+| L7 | `raksa_from_reports` | Cross-layer aggregation audit (`raksa scan --from-reports`) | `synth_l7_multi_reports`, `synth_l7_clean_reports` |
 | L7 | `raksa_expired_waiver` | Expired waiver policy enforcement (`raksa scan --policy`) | `synth_l7_expired_waiver` |
 
 ---

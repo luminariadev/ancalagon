@@ -120,6 +120,147 @@ scenarios:
       expected_rules: [WEB-201, WEB-202]
       max_latency_ms: 5000
 
+  - id: ANC-L3-007
+    name: SQLi Inline-Comment and Mixed-Case Evasion Mutation
+    layer: l3
+    raksa_tool: raksa-webshield
+    mode: positive
+    category: WAF Evasion Stress Test
+    mitre_attack: T1190
+    mitre_d3fend: D3-WAF
+    description: Sends an obfuscated UNION SELECT and URL-encoded tautology string to verify WebShield normalizer catches SQLi evasions.
+    tags: [web, sqli, evasion, bypass, mutation, l3]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Evaluated offline via raksa-webshield inspect-request without touching live endpoints.
+    driver: webshield_request
+    action: synth_sqli_evasion_probe
+    expectations:
+      expected_rules: [WEB-302]
+      max_latency_ms: 5000
+
+  - id: ANC-L3-008
+    name: JSON Prototype Pollution Payload Probe
+    layer: l3
+    raksa_tool: raksa-webshield
+    mode: positive
+    category: Prototype Pollution
+    mitre_attack: T1059.007
+    mitre_d3fend: D3-WAF
+    description: Evaluates a request body containing recursive __proto__ and constructor.prototype keys.
+    tags: [web, proto-pollution, l3]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Offline CLI payload check only.
+    driver: webshield_request
+    action: synth_proto_pollution_probe
+    expectations:
+      expected_rules: [WEB-304]
+      max_latency_ms: 5000
+
+  - id: ANC-L3-009
+    name: SSTI and JNDI Lookup Injection Probe
+    layer: l3
+    raksa_tool: raksa-webshield
+    mode: positive
+    category: Server-Side Template / JNDI Injection
+    mitre_attack: T1190
+    mitre_d3fend: D3-WAF
+    description: Evaluates a template expression and JNDI LDAP lookup string with zero network dialing.
+    tags: [web, ssti, jndi, evasion, l3]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Static inspection payload evaluated locally.
+    driver: webshield_request
+    action: synth_ssti_jndi_probe
+    expectations:
+      expected_rules: [WEB-307]
+      max_latency_ms: 5000
+
+  - id: ANC-L3-010
+    name: NoSQL Operator Injection Probe
+    layer: l3
+    raksa_tool: raksa-webshield
+    mode: positive
+    category: NoSQL Injection
+    mitre_attack: T1190
+    mitre_d3fend: D3-WAF
+    description: Evaluates a JSON query filter abusing $ne and $gt comparison operators.
+    tags: [web, nosql, l3]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Static inspection payload with no database connection.
+    driver: webshield_request
+    action: synth_nosql_probe
+    expectations:
+      expected_rules: [WEB-308]
+      max_latency_ms: 5000
+
+  - id: ANC-L3-011
+    name: XML External Entity (XXE) DOCTYPE Probe
+    layer: l3
+    raksa_tool: raksa-webshield
+    mode: positive
+    category: XML External Entity Injection
+    mitre_attack: T1190
+    mitre_d3fend: D3-WAF
+    description: Evaluates an XML payload declaring external SYSTEM entity references via DOCTYPE.
+    tags: [web, xxe, l3]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Static string evaluated offline without XML parser expansion.
+    driver: webshield_request
+    action: synth_xxe_probe
+    expectations:
+      expected_rules: [WEB-309]
+      max_latency_ms: 5000
+
+  - id: ANC-L3-012
+    name: HTTP Response Splitting CRLF Header Injection Probe
+    layer: l3
+    raksa_tool: raksa-webshield
+    mode: positive
+    category: CRLF Header Injection
+    mitre_attack: T1557
+    mitre_d3fend: D3-WAF
+    description: Evaluates an encoded CRLF Set-Cookie injection sequence via inspect-request.
+    tags: [web, crlf, evasion, bypass, l3]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Static URL query string without HTTP transmission.
+    driver: webshield_request
+    action: synth_crlf_probe
+    expectations:
+      expected_rules: [WEB-310]
+      max_latency_ms: 5000
+
+  - id: ANC-L3-013
+    name: Loopback Wildcard CORS and Insecure Cookie Audit
+    layer: l3
+    raksa_tool: raksa-webshield
+    mode: positive
+    category: CORS & Cookie Security
+    mitre_attack: T1185
+    mitre_d3fend: D3-HI
+    description: Launches an ephemeral 127.0.0.1 server emitting wildcard credentialed CORS headers and an unflagged session cookie.
+    tags: [web, cors, cookie, loopback, l3]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      loopback_only: true
+      rationale: Ephemeral 127.0.0.1 server shut down immediately after check.
+    driver: webshield_loopback_http
+    action: synth_cors_cookie_http
+    expectations:
+      any_of_rules: [WEB-101, WEB-102, WEB-103, WEB-104]
+      max_latency_ms: 5000
+
   - id: ANC-L3-BENIGN
     name: Hardened Loopback Server & Normal Input Control
     layer: l3

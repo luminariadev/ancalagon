@@ -11,8 +11,8 @@ func TestLoadAllAndValidateSafety(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadAll failed: %v", err)
 	}
-	if len(all) < 35 {
-		t.Fatalf("expected at least 35 embedded scenarios, got %d", len(all))
+	if len(all) != 62 {
+		t.Fatalf("expected 62 embedded scenarios, got %d", len(all))
 	}
 
 	layersSeen := map[string]int{}
@@ -28,8 +28,8 @@ func TestLoadAllAndValidateSafety(t *testing.T) {
 			t.Fatalf("missing scenarios for layer %s", l)
 		}
 	}
-	if benignSeen < 6 {
-		t.Fatalf("expected >= 6 benign negative control scenarios, got %d", benignSeen)
+	if benignSeen != 9 {
+		t.Fatalf("expected 9 benign negative control scenarios, got %d", benignSeen)
 	}
 }
 
@@ -64,7 +64,11 @@ func TestResolveCampaignAndFilter(t *testing.T) {
 		t.Fatalf("expected 7 scenarios in quick campaign, got len=%d err=%v", len(quick), err)
 	}
 	benign, err := ResolveCampaign(all, "benign")
-	if err != nil || len(benign) < 6 {
-		t.Fatalf("expected >= 6 benign controls, got len=%d err=%v", len(benign), err)
+	if err != nil || len(benign) != 9 {
+		t.Fatalf("expected 9 benign controls, got len=%d err=%v", len(benign), err)
+	}
+	evasion, err := ResolveCampaign(all, "evasion")
+	if err != nil || len(evasion) == 0 {
+		t.Fatalf("expected evasion preset scenarios, got len=%d err=%v", len(evasion), err)
 	}
 }

@@ -99,6 +99,87 @@ scenarios:
       expected_rules: [HOST-001]
       max_latency_ms: 5000
 
+  - id: ANC-L2-006
+    name: Permissive SSH Forwarding and Auth Retry Config
+    layer: l2
+    raksa_tool: raksa-hostguard
+    mode: positive
+    category: Lateral Movement Enablement
+    mitre_attack: T1021.004
+    mitre_d3fend: D3-SSH
+    description: Generates a temporary sshd_config permitting X11Forwarding, AllowTcpForwarding, and high MaxAuthTries to test SSH benchmark rules.
+    tags: [host, ssh, forwarding, l2]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Static sshd_config fixture inside isolated temp sandbox.
+    driver: hostguard_ssh
+    action: synth_sshd_forwarding_weak
+    expectations:
+      any_of_rules: [HOST-103, HOST-104, HOST-105]
+      max_latency_ms: 5000
+
+  - id: ANC-L2-007
+    name: Docker Compose Host Network and SYS_ADMIN Capabilities
+    layer: l2
+    raksa_tool: raksa-hostguard
+    mode: positive
+    category: Container Breakout Surface
+    mitre_attack: T1611
+    mitre_d3fend: D3-CH
+    description: Audits a sandbox docker-compose.yml granting network_mode host and SYS_ADMIN capabilities.
+    tags: [host, docker, capabilities, l2]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Audits static Compose YAML without launching containers.
+    driver: hostguard_docker
+    action: synth_compose_hostnet_caps
+    expectations:
+      any_of_rules: [HOST-203, HOST-206, HOST-207]
+      max_latency_ms: 5000
+
+  - id: ANC-L2-008
+    name: Hardcoded Container Environment Secret Literal
+    layer: l2
+    raksa_tool: raksa-hostguard
+    mode: positive
+    category: Credential Exposure in Containers
+    mitre_attack: T1552.001
+    mitre_d3fend: D3-SM
+    description: Generates a runtime-assembled non-placeholder credential literal inside compose environment config to validate HOST-205 detection.
+    tags: [host, docker, secrets, l2]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Synthesizes dummy token purely inside temp sandbox file.
+    driver: hostguard_docker
+    action: synth_compose_secret_env
+    expectations:
+      expected_rules: [HOST-205]
+      max_latency_ms: 5000
+
+  - id: ANC-L2-BENIGN-SSH
+    name: Hardened CIS OpenSSH Daemon Control
+    layer: l2
+    raksa_tool: raksa-hostguard
+    mode: benign_control
+    category: False-Positive Calibration
+    mitre_attack: BENIGN
+    mitre_d3fend: D3-SSH
+    description: Audits a CIS-hardened sshd_config file to confirm zero false-positive SSH warnings.
+    tags: [host, ssh, benign, fpr, l2]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Clean CIS OpenSSH baseline control fixture.
+    driver: hostguard_ssh
+    action: synth_hardened_sshd
+    expectations:
+      expect_clean: true
+      forbidden_rules: [HOST-101, HOST-102, HOST-103, HOST-104]
+      max_latency_ms: 5000
+
   - id: ANC-L2-BENIGN
     name: Hardened Non-Root Dockerfile Control
     layer: l2

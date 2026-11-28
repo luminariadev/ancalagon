@@ -79,6 +79,66 @@ scenarios:
       expected_rules: [SIEM-303]
       max_latency_ms: 5000
 
+  - id: ANC-L6-005
+    name: Distributed Password Spray Across Distinct Accounts
+    layer: l6
+    raksa_tool: raksa-siem
+    mode: positive
+    category: Credential Access Spraying
+    mitre_attack: T1110.003
+    mitre_d3fend: D3-NTA
+    description: Replays failed SSH login attempts from a single IP across five distinct accounts within 60 seconds to test SIEM-003.
+    tags: [siem, auth, password-spray, l6]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Synthetic auth.log analyzed in isolation.
+    driver: siem_analyze
+    action: synth_password_spray_auth_log
+    expectations:
+      expected_rules: [SIEM-003]
+      max_latency_ms: 5000
+
+  - id: ANC-L6-006
+    name: HTTP 5xx Server Error Exhaustion Burst
+    layer: l6
+    raksa_tool: raksa-siem
+    mode: positive
+    category: Availability & Error Spike Detection
+    mitre_attack: T1499
+    mitre_d3fend: D3-NTA
+    description: Replays repeated HTTP 502/503 Nginx responses within five minutes to trigger SIEM-103 threshold alerts.
+    tags: [siem, web, 5xx, availability, l6]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Offline synthetic access log replay.
+    driver: siem_analyze
+    action: synth_http_5xx_spike_log
+    expectations:
+      expected_rules: [SIEM-103]
+      max_latency_ms: 5000
+
+  - id: ANC-L6-007
+    name: Multi-Host Lateral Movement Correlation Chain
+    layer: l6
+    raksa_tool: raksa-siem
+    mode: positive
+    category: Cross-Host Lateral Movement
+    mitre_attack: T1021
+    mitre_d3fend: D3-SCA
+    description: Feeds synthetic Raksa findings sharing one source IP across three internal hosts to verify SIEM-201/SIEM-203 correlation.
+    tags: [siem, lateral-movement, killchain, l6]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Correlates static temporary JSON files in sandbox only.
+    driver: siem_correlate
+    action: synth_lateral_movement_reports
+    expectations:
+      any_of_rules: [SIEM-201, SIEM-203]
+      max_latency_ms: 5000
+
   - id: ANC-L6-BENIGN
     name: Normal Production HTTP 200 Traffic Control
     layer: l6
