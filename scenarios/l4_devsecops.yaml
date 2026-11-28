@@ -1,0 +1,121 @@
+scenarios:
+  - id: ANC-L4-001
+    name: Runtime-Synthesized Hardcoded Cloud Credential
+    layer: l4
+    raksa_tool: raksa-pipeguard
+    mode: positive
+    category: Credential Exposure in Code
+    mitre_attack: T1552.001
+    mitre_d3fend: D3-KM
+    description: Generates an example dummy cloud access key assignment inside a temporary sandbox repo to validate secret detection.
+    tags: [devsecops, secrets, l4]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Uses synthetic dummy example string generated solely inside temp sandbox.
+    driver: pipeguard_repo
+    action: synth_cloud_secret
+    expectations:
+      expected_rules: [PIPE-001]
+      max_latency_ms: 5000
+
+  - id: ANC-L4-002
+    name: Root Container Image & Mutable Tag in Pipeline
+    layer: l4
+    raksa_tool: raksa-pipeguard
+    mode: positive
+    category: Container IaC Hygiene
+    mitre_attack: T1611
+    mitre_d3fend: D3-CH
+    description: Creates a temporary Dockerfile running as root with a mutable latest tag to test PipeGuard IaC linting.
+    tags: [devsecops, dockerfile, iac, l4]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Static Dockerfile fixture in temp directory.
+    driver: pipeguard_repo
+    action: synth_vulnerable_dockerfile
+    expectations:
+      expected_rules: [PIPE-201, PIPE-202]
+      max_latency_ms: 5000
+
+  - id: ANC-L4-003
+    name: Privileged Kubernetes Pod Namespace Escape Fixture
+    layer: l4
+    raksa_tool: raksa-pipeguard
+    mode: positive
+    category: Kubernetes Hardening
+    mitre_attack: T1611
+    mitre_d3fend: D3-NI
+    description: Generates a temporary Kubernetes Pod manifest with privileged true and hostPID enabled.
+    tags: [devsecops, kubernetes, iac, l4]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Static YAML manifest in sandbox; no cluster API touched.
+    driver: pipeguard_repo
+    action: synth_k8s_privileged_pod
+    expectations:
+      expected_rules: [PIPE-301]
+      max_latency_ms: 5000
+
+  - id: ANC-L4-004
+    name: Open Management Ingress in Terraform IaC
+    layer: l4
+    raksa_tool: raksa-pipeguard
+    mode: positive
+    category: Cloud Infrastructure Misconfiguration
+    mitre_attack: T1190
+    mitre_d3fend: D3-CH
+    description: Creates a synthetic Terraform security group exposing SSH port 22 globally inside temp sandbox.
+    tags: [devsecops, terraform, aws, l4]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Static HCL fixture inside sandbox; never applied.
+    driver: pipeguard_repo
+    action: synth_terraform_open_sg
+    expectations:
+      expected_rules: [PIPE-304]
+      max_latency_ms: 5000
+
+  - id: ANC-L4-005
+    name: Unsafe GitHub Actions pull_request_target Workflow
+    layer: l4
+    raksa_tool: raksa-pipeguard
+    mode: positive
+    category: CI/CD Supply-Chain Poisoning
+    mitre_attack: T1195.002
+    mitre_d3fend: D3-CH
+    description: Synthesizes an unsafe GitHub workflow checking out untrusted PR head code under pull_request_target with write-all permissions.
+    tags: [devsecops, github-actions, ci, l4]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Static workflow YAML in isolated temp directory.
+    driver: pipeguard_repo
+    action: synth_gha_pr_target
+    expectations:
+      expected_rules: [PIPE-401, PIPE-403]
+      max_latency_ms: 5000
+
+  - id: ANC-L4-BENIGN
+    name: Hardened Non-Root Pinned Repository Control
+    layer: l4
+    raksa_tool: raksa-pipeguard
+    mode: benign_control
+    category: False-Positive Calibration
+    mitre_attack: BENIGN
+    mitre_d3fend: D3-CH
+    description: Verifies a hardened non-root pinned Dockerfile with HEALTHCHECK emits zero false-positive findings.
+    tags: [devsecops, benign, fpr, l4]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Benign hardened repository fixture.
+    driver: pipeguard_repo
+    action: synth_hardened_repo
+    expectations:
+      expect_clean: true
+      forbidden_rules: [PIPE-001, PIPE-201, PIPE-202, PIPE-301, PIPE-401]
+      max_latency_ms: 5000

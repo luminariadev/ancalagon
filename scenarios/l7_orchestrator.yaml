@@ -1,0 +1,40 @@
+scenarios:
+  - id: ANC-L7-001
+    name: Cross-Layer Hybrid Aggregation & Posture Verification
+    layer: l7
+    raksa_tool: raksa
+    mode: positive
+    category: Orchestrator Multi-Layer Fusion
+    mitre_attack: T1190
+    mitre_d3fend: D3-SCA
+    description: Feeds synthetic multi-layer upstream Schema v1 reports into Layer 7 raksa scan --from-reports and checks posture deduplication.
+    tags: [orchestrator, l7, schema, l7]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Synthetic JSON reports merged in isolation with --no-history.
+    driver: raksa_from_reports
+    action: synth_l7_multi_reports
+    expectations:
+      expected_rules: [NET-001, HOST-101, PIPE-001]
+      max_latency_ms: 5000
+
+  - id: ANC-L7-002
+    name: Fail-Closed Expired Waiver Enforcement
+    layer: l7
+    raksa_tool: raksa
+    mode: positive
+    category: Policy Governance Integrity
+    mitre_attack: T1562
+    mitre_d3fend: D3-LAM
+    description: Places an already-expired waiver in a temporary .raksa.yml and confirms raksa refuses to suppress active critical findings.
+    tags: [orchestrator, policy, fail-closed, l7]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Evaluates an isolated temporary .raksa.yml file in sandbox.
+    driver: raksa_expired_waiver
+    action: synth_l7_expired_waiver
+    expectations:
+      expected_rules: [PIPE-001]
+      max_latency_ms: 5000

@@ -1,0 +1,101 @@
+scenarios:
+  - id: ANC-L6-001
+    name: SSH Brute Force Followed by Successful Login
+    layer: l6
+    raksa_tool: raksa-siem
+    mode: positive
+    category: Authentication Intrusion Chain
+    mitre_attack: T1110
+    mitre_d3fend: D3-UAL
+    description: Replays synthetic auth logs showing repeated failed SSH logins from one RFC 5737 test IP followed by an accepted login.
+    tags: [siem, auth, brute-force, l6]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Synthetic auth log file analyzed offline by raksa-siem.
+    driver: siem_analyze
+    action: synth_ssh_brute_auth_log
+    expectations:
+      any_of_rules: [SIEM-001, SIEM-002]
+      max_latency_ms: 5000
+
+  - id: ANC-L6-002
+    name: Web Directory & Vulnerability Enumeration Spike
+    layer: l6
+    raksa_tool: raksa-siem
+    mode: positive
+    category: Web Exploitation Reconnaissance
+    mitre_attack: T1595.003
+    mitre_d3fend: D3-NTA
+    description: Replays synthetic Nginx 401/403/404 probe bursts from a single test IP to verify SIEM-101 alerting.
+    tags: [siem, nginx, web-probe, l6]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Pure synthetic Nginx access log.
+    driver: siem_analyze
+    action: synth_nginx_probe_log
+    expectations:
+      expected_rules: [SIEM-101]
+      max_latency_ms: 5000
+
+  - id: ANC-L6-003
+    name: Multi-Layer Kill-Chain Cross-Sensor Correlation
+    layer: l6
+    raksa_tool: raksa-siem
+    mode: positive
+    category: Multi-Layer Attack Correlation
+    mitre_attack: T1078
+    mitre_d3fend: D3-SCA
+    description: Feeds synthetic L1/L2/L4 Raksa Schema v1 findings sharing source IP and host into raksa-siem correlate.
+    tags: [siem, correlation, killchain, l6]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Synthetic upstream JSON reports passed offline to raksa-siem correlate.
+    driver: siem_correlate
+    action: synth_raksa_killchain_ndjson
+    expectations:
+      any_of_rules: [SIEM-201, SIEM-202, SIEM-301]
+      max_latency_ms: 5000
+
+  - id: ANC-L6-004
+    name: Audit Log Clearing & Tampering Indicator
+    layer: l6
+    raksa_tool: raksa-siem
+    mode: positive
+    category: Defense Evasion & Log Clearing
+    mitre_attack: T1070.002
+    mitre_d3fend: D3-LAM
+    description: Replays a synthetic host telemetry line simulating audit clearing commands to test SIEM-303 detection.
+    tags: [siem, tamper, evasion, l6]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Synthetic log entry analyzed offline without touching real audit logs.
+    driver: siem_analyze
+    action: synth_tamper_syslog
+    expectations:
+      expected_rules: [SIEM-303]
+      max_latency_ms: 5000
+
+  - id: ANC-L6-BENIGN
+    name: Normal Production HTTP 200 Traffic Control
+    layer: l6
+    raksa_tool: raksa-siem
+    mode: benign_control
+    category: False-Positive Calibration
+    mitre_attack: BENIGN
+    mitre_d3fend: D3-NTA
+    description: Replays normal HTTP 200 Nginx requests to verify raksa-siem triggers zero false-positive incidents.
+    tags: [siem, benign, fpr, l6]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Benign traffic calibration log.
+    driver: siem_analyze
+    action: synth_benign_nginx_log
+    expectations:
+      expect_clean: true
+      forbidden_rules: [SIEM-101, SIEM-102, SIEM-303]
+      max_latency_ms: 5000

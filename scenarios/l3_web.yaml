@@ -1,0 +1,143 @@
+scenarios:
+  - id: ANC-L3-001
+    name: Obfuscated Semantic SQL Injection Probe
+    layer: l3
+    raksa_tool: raksa-webshield
+    mode: positive
+    category: Web Injection & WAF
+    mitre_attack: T1190
+    mitre_d3fend: D3-IV
+    description: Generates a non-destructive comment-obfuscated SQLi test payload and validates WebShield semantic SQL tokenizer detection.
+    tags: [web, waf, sqli, l3]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Runs inspect-request offline against an inert test string.
+    driver: webshield_request
+    action: synth_sqli_probe
+    expectations:
+      expected_rules: [WEB-302]
+      max_latency_ms: 5000
+
+  - id: ANC-L3-002
+    name: HTML5 Event-Handler XSS Probe
+    layer: l3
+    raksa_tool: raksa-webshield
+    mode: positive
+    category: Cross-Site Scripting & WAF
+    mitre_attack: T1059.007
+    mitre_d3fend: D3-IV
+    description: Submits a benign non-executing HTML5 event-handler payload to WebShield semantic XSS tokenizer.
+    tags: [web, waf, xss, l3]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Pure static payload inspection without browser execution.
+    driver: webshield_request
+    action: synth_xss_probe
+    expectations:
+      expected_rules: [WEB-301]
+      max_latency_ms: 5000
+
+  - id: ANC-L3-003
+    name: Encoded Path Traversal LFI Probe
+    layer: l3
+    raksa_tool: raksa-webshield
+    mode: positive
+    category: Path Traversal & LFI
+    mitre_attack: T1083
+    mitre_d3fend: D3-IV
+    description: Tests URL-encoded directory traversal sequences against WebShield path normalization detector.
+    tags: [web, waf, traversal, l3]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Offline string evaluation with zero filesystem access.
+    driver: webshield_request
+    action: synth_traversal_probe
+    expectations:
+      expected_rules: [WEB-303]
+      max_latency_ms: 5000
+
+  - id: ANC-L3-004
+    name: Cloud Metadata SSRF & Command Injection Probe
+    layer: l3
+    raksa_tool: raksa-webshield
+    mode: positive
+    category: SSRF & Server-Side Execution
+    mitre_attack: T1552.005
+    mitre_d3fend: D3-NI
+    description: Validates WebShield detection of metadata-service SSRF URIs paired with command chaining patterns.
+    tags: [web, waf, ssrf, cmdi, l3]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Offline payload parser test; zero outbound network connections.
+    driver: webshield_request
+    action: synth_ssrf_cmdi_probe
+    expectations:
+      any_of_rules: [WEB-305, WEB-306]
+      max_latency_ms: 5000
+
+  - id: ANC-L3-005
+    name: Ephemeral Loopback Server Missing Security Headers
+    layer: l3
+    raksa_tool: raksa-webshield
+    mode: positive
+    category: HTTP Security Headers & CSP
+    mitre_attack: T1185
+    mitre_d3fend: D3-HI
+    description: Spins up an ephemeral loopback HTTP server omitting HSTS and CSP headers and verifies audit-headers flags WEB-001 and WEB-002.
+    tags: [web, headers, csp, loopback, l3]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      loopback_only: true
+      rationale: Binds strictly to 127.0.0.1 ephemeral port and closes immediately after check.
+    driver: webshield_loopback_http
+    action: synth_weak_http_server
+    expectations:
+      expected_rules: [WEB-001, WEB-002]
+      max_latency_ms: 5000
+
+  - id: ANC-L3-006
+    name: Misconfigured Nginx Reverse-Proxy Config Audit
+    layer: l3
+    raksa_tool: raksa-webshield
+    mode: positive
+    category: Reverse-Proxy Hardening
+    mitre_attack: T1190
+    mitre_d3fend: D3-CH
+    description: Generates a temporary nginx.conf with legacy TLSv1, autoindex browsing, and version tokens inside sandbox.
+    tags: [web, nginx, config, l3]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Audits a static temporary nginx.conf file in sandbox.
+    driver: webshield_workspace
+    action: synth_weak_nginx_conf
+    expectations:
+      expected_rules: [WEB-201, WEB-202]
+      max_latency_ms: 5000
+
+  - id: ANC-L3-BENIGN
+    name: Hardened Loopback Server & Normal Input Control
+    layer: l3
+    raksa_tool: raksa-webshield
+    mode: benign_control
+    category: False-Positive Calibration
+    mitre_attack: BENIGN
+    mitre_d3fend: D3-HI
+    description: Verifies both a strict 100/100 hardened loopback HTTP server and benign prose input produce zero findings.
+    tags: [web, benign, fpr, l3]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      loopback_only: true
+      rationale: Benign control calibration using loopback 127.0.0.1 and harmless prose.
+    driver: webshield_loopback_http
+    action: synth_hardened_http_server
+    expectations:
+      expect_clean: true
+      forbidden_rules: [WEB-001, WEB-002, WEB-003, WEB-301, WEB-302]
+      max_latency_ms: 5000

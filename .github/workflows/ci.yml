@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  go-test-and-vet:
+    name: Go Format, Vet, Race Tests & CLI Smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26"
+
+      - name: Verify gofmt formatting
+        run: |
+          unformatted=$(gofmt -l cmd internal scenarios)
+          if [ -n "$unformatted" ]; then
+            echo "Unformatted Go files:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run Go tests with race detector
+        run: go test -race -count=1 ./...
+
+      - name: Run Go vulnerability check
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+          "$(go env GOPATH)/bin/govulncheck" ./...
+
+      - name: Verify static build, CLI & MCP smoke checks
+        run: |
+          CGO_ENABLED=0 go build -trimpath -o /tmp/ancalagon ./cmd/ancalagon
+          /tmp/ancalagon version
+          /tmp/ancalagon doctor --format json > /dev/null
+          /tmp/ancalagon list --format json | grep -q '"id": "ANC-L1-001"'
+          /tmp/ancalagon describe ANC-L4-001 --format json | grep -q '"raksa_tool": "raksa-pipeguard"'
+          /tmp/ancalagon init /tmp/custom.yaml --force
+          printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n' | /tmp/ancalagon mcp | grep -q 'ancalagon_verify_raksa'
+
+  docker-smoke:
+    name: Distroless Container Build & Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build distroless image
+        run: docker build -t ancalagon:ci .
+
+      - name: Verify non-root container execution
+        run: |
+          docker run --rm ancalagon:ci version
+          docker run --rm ancalagon:ci list --format json > /dev/null

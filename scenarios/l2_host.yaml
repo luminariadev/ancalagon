@@ -1,0 +1,121 @@
+scenarios:
+  - id: ANC-L2-001
+    name: Weak OpenSSH Daemon Configuration Drift
+    layer: l2
+    raksa_tool: raksa-hostguard
+    mode: positive
+    category: Credential & Remote Access Hardening
+    mitre_attack: T1078
+    mitre_d3fend: D3-SUC
+    description: Creates a temporary sshd_config with PermitRootLogin yes and PasswordAuthentication yes inside an isolated sandbox.
+    tags: [host, ssh, cis, l2]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Targets only a temporary file inside sandbox; host /etc/ssh is untouched.
+    driver: hostguard_ssh
+    action: synth_weak_sshd
+    expectations:
+      expected_rules: [HOST-101, HOST-102]
+      max_latency_ms: 5000
+
+  - id: ANC-L2-002
+    name: Privileged Container & Root Dockerfile
+    layer: l2
+    raksa_tool: raksa-hostguard
+    mode: positive
+    category: Container Breakout Exposure
+    mitre_attack: T1611
+    mitre_d3fend: D3-LPM
+    description: Synthesizes a root-user Dockerfile and privileged docker-compose manifest mounting Docker socket in sandbox.
+    tags: [host, docker, container, l2]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Static sandbox manifest audit; no container is started.
+    driver: hostguard_docker
+    action: synth_insecure_docker_compose
+    expectations:
+      expected_rules: [HOST-201, HOST-202]
+      max_latency_ms: 5000
+
+  - id: ANC-L2-003
+    name: Exposed Docker Daemon Runtime Configuration
+    layer: l2
+    raksa_tool: raksa-hostguard
+    mode: positive
+    category: Container Runtime Hardening
+    mitre_attack: T1611
+    mitre_d3fend: D3-CH
+    description: Generates a temporary daemon.json exposing an unauthenticated TCP listener without TLS verify.
+    tags: [host, daemon, docker, l2]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Audits a standalone synthetic daemon.json file in temp directory.
+    driver: hostguard_docker
+    action: synth_insecure_daemon_json
+    expectations:
+      expected_rules: [HOST-210]
+      max_latency_ms: 5000
+
+  - id: ANC-L2-004
+    name: Weak Kernel Sysctl & Passwordless Sudoers
+    layer: l2
+    raksa_tool: raksa-hostguard
+    mode: positive
+    category: Privilege Escalation & Kernel Hardening
+    mitre_attack: T1548
+    mitre_d3fend: D3-SUC
+    description: Creates insecure sysctl.conf and unrestricted NOPASSWD sudoers rules inside sandbox for hostguard audit-host verification.
+    tags: [host, sudoers, sysctl, l2]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Static host-config fixtures inside sandbox only.
+    driver: hostguard_host
+    action: synth_weak_host_cfg
+    expectations:
+      expected_rules: [HOST-301, HOST-304]
+      max_latency_ms: 5000
+
+  - id: ANC-L2-005
+    name: Live Sandbox File Integrity Tamper Simulation
+    layer: l2
+    raksa_tool: raksa-hostguard
+    mode: positive
+    category: File Integrity Monitoring (FIM)
+    mitre_attack: T1565.001
+    mitre_d3fend: D3-FIM
+    description: Runs raksa-hostguard fim init on a sandbox directory, modifies a monitored file, and verifies fim check flags HOST-001.
+    tags: [host, fim, tamper, l2]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Initializes and mutates only a throwaway file inside temp sandbox.
+    driver: hostguard_fim_mutate
+    action: synth_fim_mutation
+    expectations:
+      expected_rules: [HOST-001]
+      max_latency_ms: 5000
+
+  - id: ANC-L2-BENIGN
+    name: Hardened Non-Root Dockerfile Control
+    layer: l2
+    raksa_tool: raksa-hostguard
+    mode: benign_control
+    category: False-Positive Calibration
+    mitre_attack: BENIGN
+    mitre_d3fend: D3-LPM
+    description: Audits a properly hardened non-root pinned Dockerfile to ensure zero false-positive container findings.
+    tags: [host, benign, fpr, l2]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Benign hardened Dockerfile control fixture.
+    driver: hostguard_docker
+    action: synth_hardened_dockerfile
+    expectations:
+      expect_clean: true
+      forbidden_rules: [HOST-201, HOST-202, HOST-204, HOST-205]
+      max_latency_ms: 5000

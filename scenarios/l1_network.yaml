@@ -1,0 +1,121 @@
+scenarios:
+  - id: ANC-L1-001
+    name: Vertical Port Scan Log Replay
+    layer: l1
+    raksa_tool: raksa-netguard
+    mode: positive
+    category: Network Reconnaissance
+    mitre_attack: T1046
+    mitre_d3fend: D3-NTA
+    description: Replays a synthetic UFW firewall log where one RFC 5737 test source probes 12 distinct ports in 12 seconds.
+    tags: [network, port-scan, vertical, l1]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Uses RFC 5737 TEST-NET-2 addresses inside an ephemeral temp log file.
+    driver: netguard_log
+    action: synth_ufw_vertical_scan
+    expectations:
+      expected_rules: [NET-101]
+      max_latency_ms: 5000
+
+  - id: ANC-L1-002
+    name: Horizontal Subnet Sweep Log Replay
+    layer: l1
+    raksa_tool: raksa-netguard
+    mode: positive
+    category: Network Reconnaissance
+    mitre_attack: T1046
+    mitre_d3fend: D3-NTA
+    description: Replays a synthetic UFW firewall log where one RFC 5737 source sweeps port 445 across 10 test destinations.
+    tags: [network, sweep, horizontal, l1]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Pure synthetic firewall log parsed offline by raksa-netguard.
+    driver: netguard_log
+    action: synth_ufw_horizontal_sweep
+    expectations:
+      expected_rules: [NET-102]
+      max_latency_ms: 5000
+
+  - id: ANC-L1-003
+    name: Connection Burst Anomaly Log Replay
+    layer: l1
+    raksa_tool: raksa-netguard
+    mode: positive
+    category: Reconnaissance & DoS Precursor
+    mitre_attack: T1498
+    mitre_d3fend: D3-NTF
+    description: Replays a 30-connection burst within 5 seconds against a single port in an isolated UFW log.
+    tags: [network, burst, l1]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Synthetic offline log file; zero live packets sent.
+    driver: netguard_log
+    action: synth_ufw_burst
+    expectations:
+      expected_rules: [NET-103]
+      max_latency_ms: 5000
+
+  - id: ANC-L1-004
+    name: Distributed Multi-Source Scan Replay
+    layer: l1
+    raksa_tool: raksa-netguard
+    mode: positive
+    category: Distributed Reconnaissance
+    mitre_attack: T1046
+    mitre_d3fend: D3-NTA
+    description: Replays coordinated probes from 9 distinct RFC 5737 test sources targeting 12 ports on one victim host.
+    tags: [network, distributed, l1]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Pure synthetic log replay using RFC 5737 documentation IPs.
+    driver: netguard_log
+    action: synth_ufw_distributed
+    expectations:
+      expected_rules: [NET-104]
+      max_latency_ms: 5000
+
+  - id: ANC-L1-005
+    name: Insecure Network Baseline Policy Audit
+    layer: l1
+    raksa_tool: raksa-netguard
+    mode: positive
+    category: Exposed Management & Cleartext Services
+    mitre_attack: T1190
+    mitre_d3fend: D3-NI
+    description: Generates a temporary baseline YAML allowing wildcard database bindings and cleartext telnet to verify policy-check enforcement.
+    tags: [network, baseline, policy, l1]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Inspects an isolated YAML file inside temp sandbox without altering host sockets.
+    driver: netguard_policy
+    action: synth_insecure_net_policy
+    expectations:
+      any_of_rules: [NET-010, NET-011]
+      max_latency_ms: 5000
+
+  - id: ANC-L1-BENIGN
+    name: Normal Authorized Web Traffic Baseline
+    layer: l1
+    raksa_tool: raksa-netguard
+    mode: benign_control
+    category: False-Positive Calibration
+    mitre_attack: BENIGN
+    mitre_d3fend: D3-NTA
+    description: Replays normal low-rate HTTPS traffic logs to verify raksa-netguard triggers zero false positives.
+    tags: [network, benign, fpr, l1]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Benign control calibration log.
+    driver: netguard_log
+    action: synth_ufw_benign
+    expectations:
+      expect_clean: true
+      forbidden_rules: [NET-101, NET-102, NET-103, NET-104]
+      max_latency_ms: 5000

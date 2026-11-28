@@ -1,0 +1,101 @@
+scenarios:
+  - id: ANC-L5-001
+    name: Standard Inert EICAR Signature Detection
+    layer: l5
+    raksa_tool: raksa-iocscan
+    mode: positive
+    category: Malware Signature Scanning
+    mitre_attack: T1204
+    mitre_d3fend: D3-FA
+    description: Synthesizes the industry-standard non-executable EICAR antivirus test string at runtime inside sandbox to validate YARA detection.
+    tags: [ioc, yara, eicar, l5]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Industry-standard inert EICAR verification string cleaned immediately after check.
+    driver: iocscan_dir
+    action: synth_eicar_file
+    expectations:
+      any_of_rules: [IOC-101, IOC-102, IOC-103]
+      max_latency_ms: 5000
+
+  - id: ANC-L5-002
+    name: Executable Magic Header Masquerading as PDF
+    layer: l5
+    raksa_tool: raksa-iocscan
+    mode: positive
+    category: File-Type Masquerading
+    mitre_attack: T1036.008
+    mitre_d3fend: D3-FA
+    description: Writes harmless stub bytes starting with MZ header under a .pdf filename in sandbox to test extension-masquerading triage.
+    tags: [ioc, masquerade, static, l5]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Inert 64-byte dummy header; contains zero executable instructions.
+    driver: iocscan_dir
+    action: synth_mz_masquerade
+    expectations:
+      expected_rules: [IOC-202]
+      max_latency_ms: 5000
+
+  - id: ANC-L5-003
+    name: Suspicious PDF Active JavaScript Structural Marker
+    layer: l5
+    raksa_tool: raksa-iocscan
+    mode: positive
+    category: Malicious Document Triage
+    mitre_attack: T1566.001
+    mitre_d3fend: D3-FA
+    description: Writes a benign minimal PDF structure containing OpenAction and JavaScript keywords to verify static document analysis.
+    tags: [ioc, pdf, document, l5]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Text-only PDF verification stub with zero runnable script payload.
+    driver: iocscan_dir
+    action: synth_pdf_openaction
+    expectations:
+      expected_rules: [IOC-208]
+      max_latency_ms: 5000
+
+  - id: ANC-L5-004
+    name: Harmless Zip-Slip Archive Path Traversal Probe
+    layer: l5
+    raksa_tool: raksa-iocscan
+    mode: positive
+    category: Archive Traversal Defense
+    mitre_attack: T1027
+    mitre_d3fend: D3-FA
+    description: Generates an in-memory ZIP archive inside sandbox containing a parent-traversal entry without extracting it.
+    tags: [ioc, archive, zipslip, l5]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Read-only ZIP inspected strictly in memory; archive is never extracted.
+    driver: iocscan_dir
+    action: synth_zip_slip
+    expectations:
+      expected_rules: [IOC-401]
+      max_latency_ms: 5000
+
+  - id: ANC-L5-BENIGN
+    name: Clean Documentation & Config Corpus Control
+    layer: l5
+    raksa_tool: raksa-iocscan
+    mode: benign_control
+    category: False-Positive Calibration
+    mitre_attack: BENIGN
+    mitre_d3fend: D3-FA
+    description: Scans ordinary clean markdown and JSON config files in sandbox to confirm zero false-positive malware triggers.
+    tags: [ioc, benign, fpr, l5]
+    safety:
+      non_destructive: true
+      sandbox_only: true
+      rationale: Clean plain-text corpus.
+    driver: iocscan_dir
+    action: synth_clean_docs
+    expectations:
+      expect_clean: true
+      forbidden_rules: [IOC-101, IOC-202, IOC-208, IOC-401]
+      max_latency_ms: 5000

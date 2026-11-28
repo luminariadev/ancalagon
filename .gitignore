@@ -1,0 +1,22 @@
+# Build outputs and binaries
+/ancalagon
+/ancalagon.exe
+/bhaya
+/bhaya.exe
+/bin/
+/dist/
+/artifacts/
+*.exe
+*.out
+/*.html
+coverage.*
+
+# Local Ancalagon state
+.ancalagon/
+sim-runs.ndjson
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
