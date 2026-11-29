@@ -1,0 +1,135 @@
+name: Ancalagon Raksa Purple Gate
+description: Run safe-by-design BAS closed-loop verification across Raksa L1-L7 suites and output Scorecard, SARIF, or ATT&CK reports.
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  version:
+    description: Ancalagon release tag to install (or "source" to build local go binary)
+    required: false
+    default: "v0.3.0"
+  campaign:
+    description: BAS campaign preset (full, quick, evasion, web-waf, devsecops, host, killchain, benign, l1..l7)
+    required: false
+    default: "full"
+  bin-dir:
+    description: Directory containing compiled Raksa L1-L7 binaries
+    required: false
+    default: ""
+  custom:
+    description: Optional custom YAML scenario file or directory
+    required: false
+    default: ""
+  format:
+    description: Report format (table, json, markdown, html, sarif)
+    required: false
+    default: "sarif"
+  output:
+    description: File path where formatted output will be written
+    required: false
+    default: "ancalagon-scorecard.sarif"
+  fail-on-gap:
+    description: Exit non-zero if any open detection gap or false positive occurs
+    required: false
+    default: "true"
+
+outputs:
+  grade:
+    description: Scorecard letter grade (A+ through F)
+    value: ${{ steps.run-bas.outputs.grade }}
+  detection-rate:
+    description: True Positive Rate percentage
+    value: ${{ steps.run-bas.outputs.detection-rate }}
+  false-positive-rate:
+    description: False Positive Rate percentage on benign controls
+    value: ${{ steps.run-bas.outputs.false-positive-rate }}
+  gap-count:
+    description: Total open detection gaps
+    value: ${{ steps.run-bas.outputs.gap-count }}
+  report-path:
+    description: Path to the formatted report file
+    value: ${{ steps.run-bas.outputs.report-path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install verified Ancalagon binary
+      id: install
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        BIN_DIR="${RUNNER_TEMP}/ancalagon-bin"
+        mkdir -p "${BIN_DIR}"
+        ARCH=$(uname -m)
+        case "$ARCH" in
+          x86_64|amd64) ARCH="amd64" ;;
+          aarch64|arm64) ARCH="arm64" ;;
+          *) echo "Unsupported arch: $ARCH" >&2; exit 1 ;;
+        esac
+        OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+        if [ "$INPUT_VERSION" = "source" ]; then
+          CGO_ENABLED=0 go build -trimpath -o "${BIN_DIR}/ancalagon" ./cmd/ancalagon
+        else
+          PKG="ancalagon-${INPUT_VERSION}-${OS}-${ARCH}"
+          TARBALL="${PKG}.tar.gz"
+          BASE_URL="https://github.com/luminariadev/ancalagon/releases/download/${INPUT_VERSION}"
+          TMP=$(mktemp -d)
+          trap 'rm -rf "$TMP"' EXIT
+          curl -fsSL "${BASE_URL}/${TARBALL}" -o "${TMP}/${TARBALL}"
+          curl -fsSL "${BASE_URL}/SHA256SUMS.txt" -o "${TMP}/SHA256SUMS.txt"
+          (cd "$TMP" && grep " ${TARBALL}\$" SHA256SUMS.txt | sha256sum -c -)
+          tar -xzf "${TMP}/${TARBALL}" -C "$TMP"
+          install -m 0755 "${TMP}/${PKG}/ancalagon" "${BIN_DIR}/ancalagon"
+        fi
+        echo "bin_path=${BIN_DIR}/ancalagon" >> "$GITHUB_OUTPUT"
+
+    - name: Run Ancalagon BAS Verification
+      id: run-bas
+      shell: bash
+      env:
+        ANC_BIN: ${{ steps.install.outputs.bin_path }}
+        INPUT_CAMPAIGN: ${{ inputs.campaign }}
+        INPUT_BIN_DIR: ${{ inputs.bin-dir }}
+        INPUT_CUSTOM: ${{ inputs.custom }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_OUTPUT: ${{ inputs.output }}
+        INPUT_FAIL_ON_GAP: ${{ inputs.fail-on-gap }}
+      run: |
+        set -euo pipefail
+        JSON_TMP="${RUNNER_TEMP}/ancalagon-raw.json"
+        ARGS=(verify --campaign "$INPUT_CAMPAIGN" --no-history --format json --output "$JSON_TMP")
+        if [ -n "$INPUT_BIN_DIR" ]; then
+          ARGS+=(--bin-dir "$INPUT_BIN_DIR")
+        fi
+        if [ -n "$INPUT_CUSTOM" ]; then
+          ARGS+=(--custom "$INPUT_CUSTOM")
+        fi
+
+        set +e
+        if [ "$INPUT_FAIL_ON_GAP" = "true" ]; then
+          "$ANC_BIN" "${ARGS[@]}" --fail-on-gap
+          RC=$?
+        else
+          "$ANC_BIN" "${ARGS[@]}"
+          RC=$?
+        fi
+        set -e
+
+        "$ANC_BIN" scorecard --input "$JSON_TMP" --format "$INPUT_FORMAT" --output "$INPUT_OUTPUT"
+        "$ANC_BIN" scorecard --input "$JSON_TMP" --format table --no-color
+
+        python3 - "$JSON_TMP" "$INPUT_OUTPUT" << 'PYEOF' >> "$GITHUB_OUTPUT"
+        import json, sys
+        with open(sys.argv[1], "r", encoding="utf-8") as fh:
+            d = json.load(fh)
+        print(f"grade={d.get('grade', '-')}")
+        print(f"detection-rate={d.get('detection_rate_pct', 0)}")
+        print(f"false-positive-rate={d.get('false_positive_rate_pct', 0)}")
+        print(f"gap-count={d.get('gap_count', 0)}")
+        print(f"report-path={sys.argv[2]}")
+        PYEOF
+
+        exit "$RC"

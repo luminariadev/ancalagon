@@ -1,5 +1,5 @@
 // Package mcphub implements Ancalagon's stdio JSON-RPC 2.0 Model Context Protocol (MCP) server,
-// exposing 12 safe-by-design BAS & closed-loop Raksa verification tools.
+// exposing 14 safe-by-design BAS & closed-loop Raksa verification tools.
 package mcphub
 
 import (
@@ -9,10 +9,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/luminariadev/ancalagon/internal/advisor"
 	"github.com/luminariadev/ancalagon/internal/report"
 	"github.com/luminariadev/ancalagon/internal/safety"
 	"github.com/luminariadev/ancalagon/internal/scenarios"
@@ -274,7 +276,7 @@ func (h *Hub) handleRequest(ctx context.Context, req rpcRequest) (rpcResponse, b
 	}
 }
 
-// ToolDefinitions returns all 12 Ancalagon MCP tools exposed over JSON-RPC.
+// ToolDefinitions returns all 14 Ancalagon MCP tools exposed over JSON-RPC.
 func ToolDefinitions() []toolDefinition {
 	return []toolDefinition{
 		{
@@ -386,6 +388,25 @@ func ToolDefinitions() []toolDefinition {
 				"custom_path": stringProp("Optional custom scenario YAML path."),
 			}),
 		},
+		{
+			Name:        "ancalagon_advisor_ask",
+			Description: "Ask Ancalagon's strictly read-only Purple Advisor (Offline, Ollama, or BYOK) grounded in live Scorecard and ATT&CK diagnostics.",
+			InputSchema: objectSchemaRequired(map[string]any{
+				"prompt":   stringProp("Question about active BAS Scorecard, Raksa gaps, or ATT&CK coverage."),
+				"mode":     stringProp("Advisor provider mode: local (default), ollama, or byok."),
+				"model":    stringProp("Optional model override for ollama/byok."),
+				"endpoint": stringProp("Optional http/https endpoint override for ollama/byok."),
+			}, "prompt"),
+		},
+		{
+			Name:        "ancalagon_diff_scorecards",
+			Description: "Compare a baseline Scorecard JSON file against a head Scorecard JSON file (or active cached Scorecard) to spot regressions.",
+			InputSchema: objectSchemaRequired(map[string]any{
+				"base_path": stringProp("Path to baseline JSON Scorecard file."),
+				"head_path": stringProp("Optional path to head JSON Scorecard file (defaults to active cached Scorecard)."),
+				"format":    stringProp("Output format: json (default), markdown, or table."),
+			}, "base_path"),
+		},
 	}
 }
 
@@ -416,6 +437,10 @@ func (h *Hub) DispatchTool(ctx context.Context, name string, rawArgs json.RawMes
 		return h.toolAttackMatrix(rawArgs)
 	case "ancalagon_export_sarif":
 		return h.toolExportSARIF(ctx, rawArgs)
+	case "ancalagon_advisor_ask":
+		return h.toolAdvisorAsk(ctx, rawArgs)
+	case "ancalagon_diff_scorecards":
+		return h.toolDiffScorecards(rawArgs)
 	default:
 		return errToolResult(fmt.Sprintf("unknown MCP tool %q", name))
 	}
@@ -775,6 +800,99 @@ func (h *Hub) toolExportSARIF(ctx context.Context, rawArgs json.RawMessage) call
 	return callToolResult{
 		Content:           []textContent{{Type: "text", Text: string(sarifBytes)}},
 		StructuredContent: sarifObj,
+	}
+}
+
+func (h *Hub) toolAdvisorAsk(ctx context.Context, rawArgs json.RawMessage) callToolResult {
+	var args struct {
+		Prompt   string `json:"prompt"`
+		Mode     string `json:"mode"`
+		Model    string `json:"model"`
+		Endpoint string `json:"endpoint"`
+	}
+	if err := decodeArgs(rawArgs, &args); err != nil {
+		return errToolResult(err.Error())
+	}
+	card, ok := h.cachedScorecard()
+	if !ok {
+		card = schema.Scorecard{
+			SchemaVersion: schema.SchemaVersion,
+			Tool:          schema.ToolName,
+			Version:       schema.Version,
+			Campaign:      "baseline",
+			Grade:         "-",
+		}
+	}
+	resp, err := advisor.Ask(ctx, advisor.ChatRequest{
+		Prompt:   args.Prompt,
+		Mode:     args.Mode,
+		Model:    args.Model,
+		Endpoint: args.Endpoint,
+	}, advisor.InputContext{
+		Scorecard:   card,
+		HasRun:      ok,
+		BinDir:      h.cfg.BinDir,
+		CustomPath:  h.cfg.CustomPath,
+		HistoryPath: h.cfg.HistoryPath,
+		Resolver:    h.cfg.Resolver,
+		Exec:        h.cfg.Exec,
+	})
+	if err != nil {
+		return errToolResult(err.Error())
+	}
+	return okToolResult(resp.Reply, resp)
+}
+
+func (h *Hub) toolDiffScorecards(rawArgs json.RawMessage) callToolResult {
+	var args struct {
+		BasePath string `json:"base_path"`
+		HeadPath string `json:"head_path"`
+		Format   string `json:"format"`
+	}
+	if err := decodeArgs(rawArgs, &args); err != nil {
+		return errToolResult(err.Error())
+	}
+	if strings.TrimSpace(args.BasePath) == "" {
+		return errToolResult("base_path is required")
+	}
+	baseRaw, err := os.ReadFile(args.BasePath)
+	if err != nil {
+		return errToolResult(fmt.Sprintf("read base_path: %v", err))
+	}
+	var baseCard schema.Scorecard
+	if err := json.Unmarshal(baseRaw, &baseCard); err != nil {
+		return errToolResult(fmt.Sprintf("parse base_path json: %v", err))
+	}
+
+	var headCard schema.Scorecard
+	if strings.TrimSpace(args.HeadPath) != "" {
+		headRaw, herr := os.ReadFile(args.HeadPath)
+		if herr != nil {
+			return errToolResult(fmt.Sprintf("read head_path: %v", herr))
+		}
+		if herr := json.Unmarshal(headRaw, &headCard); herr != nil {
+			return errToolResult(fmt.Sprintf("parse head_path json: %v", herr))
+		}
+	} else {
+		cached, ok := h.cachedScorecard()
+		if !ok {
+			return errToolResult("no head_path supplied and no scorecard cached yet; call ancalagon_verify_raksa or pass head_path")
+		}
+		headCard = cached
+	}
+
+	fmtKind, err := report.ParseFormat(coalesceStr(args.Format, "json"))
+	if err != nil {
+		return errToolResult(err.Error())
+	}
+	diff := report.DiffScorecards(baseCard, headCard)
+	rendered, err := report.RenderDiff(diff, fmtKind, true)
+	if err != nil {
+		return errToolResult(err.Error())
+	}
+	return callToolResult{
+		Content:           []textContent{{Type: "text", Text: string(rendered)}},
+		StructuredContent: diff,
 	}
 }
 

@@ -331,6 +331,27 @@ code { font-family: var(--font-mono); font-size: 12px; }
 .guide-block { padding: 16px; border-radius: var(--radius-md); background: var(--bg-sub); border: 1px solid var(--border); }
 .guide-block p { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
 
+.advisor-title { display: flex; align-items: center; gap: 10px; }
+.advisor-controls { display: flex; align-items: center; gap: 8px; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.advisor-form { display: flex; gap: 10px; flex-wrap: wrap; }
+.advisor-input { flex: 1 1 280px; }
+.advisor-output {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-sub);
+  border: 1px solid var(--border);
+}
+.advisor-reply {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--text);
+}
+
 .hidden { display: none !important; }
 html[data-mode="simple"] .pro-only { display: none; }
 html[data-mode="guide"] #view-dashboard { display: none; }

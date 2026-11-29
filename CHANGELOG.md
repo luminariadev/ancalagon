@@ -5,6 +5,15 @@ All notable changes to `ancalagon` (alias `bhaya`, Authorized BAS & Closed-Loop 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-11-29
+
+### Added
+- **Interactive Rounded TrueColor TUI (`ancalagon tui`, `internal/tui`)**: Zero-dependency terminal Purple Team workbench starting in a beginner-friendly **Simple Quick Menu** (`[1] /verify`, `[2] /quick`, `[3] /gaps`, `[4] /ask`, `[5] /pro`, `[6] /guide`, `[0] /quit`) with instant switching to **Pro Mode** (`/matrix`, `/doctor`, `/run <id>`, `/history`, `/ui`). Respects `--no-color`, `--color`, and `NO_COLOR`.
+- **Read-Only BYOK Purple Advisor (`internal/advisor`)**: Grounded telemetry Q&A supporting **Local Offline Deterministic** (zero API keys required), **Local Ollama** (`ANCALAGON_OLLAMA_URL`), and **External BYOK** (`ANCALAGON_AI_ENDPOINT` + `ANCALAGON_AI_API_KEY`) across CLI/TUI `/ask`, Glass Web UI `Ask Purple Advisor` panel, REST `/api/v1/advisor/{config,chat}`, and MCP tool `ancalagon_advisor_ask`. Blocks metadata IPs, internal domains, and embedded URL credentials.
+- **Scorecard Regression Diff (`ancalagon diff`, `internal/report/diff.go`)**: Compares baseline vs head JSON Scorecards across TPR, FPR, latency, regressions, and improvements in `table`, `json`, or `markdown` with CI `--fail-on-regression` (`exit 2`).
+- **Pure-Rust Tauri v2 Desktop Workbench (`desktop/`)**: Native 1440x900 OS window (`#![forbid(unsafe_code)]`) launching `ancalagon ui` as an isolated loopback sidecar (`--token-env ANCALAGON_DESKTOP_TOKEN`) with `HttpOnly; SameSite=Strict` cookie redirect (`GET /?token=`) and anti-CSRF POST origin validation.
+- **14-Tool MCP Hub (`internal/mcphub`) & Reusable GitHub Action (`action.yml`)**: Expanded MCP hub with `ancalagon_advisor_ask` and `ancalagon_diff_scorecards`, plus root composite `action.yml` exporting `grade`, `detection-rate`, `false-positive-rate`, `gap-count`, and formatted SARIF/Scorecard artifacts.
+
 ## [0.2.0] - 2026-11-28
 
 ### Added

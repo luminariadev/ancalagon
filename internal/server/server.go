@@ -13,6 +13,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"slices"
@@ -20,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/luminariadev/ancalagon/internal/advisor"
 	"github.com/luminariadev/ancalagon/internal/report"
 	"github.com/luminariadev/ancalagon/internal/scenarios"
 	"github.com/luminariadev/ancalagon/internal/schema"
@@ -161,6 +163,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/v1/attack-matrix", s.withMethodAndAuth(true, http.MethodGet, s.handleAttackMatrix))
 	mux.HandleFunc("/api/v1/history", s.withMethodAndAuth(true, http.MethodGet, s.handleHistory))
 	mux.HandleFunc("/api/v1/export", s.withMethodAndAuth(true, http.MethodGet, s.handleExport))
+	mux.HandleFunc("/api/v1/advisor/config", s.withMethodAndAuth(true, http.MethodGet, s.handleAdvisorConfig))
+	mux.HandleFunc("/api/v1/advisor/chat", s.withMethodAndAuth(true, http.MethodPost, s.handleAdvisorChat))
 	mux.HandleFunc("/api/v1/events", s.withMethodAndAuth(true, http.MethodGet, s.handleEvents))
 	mux.HandleFunc("/", s.handleAssets)
 	return withSecurityHeaders(mux)
@@ -176,8 +180,28 @@ func (s *Server) withMethodAndAuth(requireAuth bool, method string, fn http.Hand
 			writeJSONError(w, http.StatusUnauthorized, "missing or invalid ancalagon bearer/session token")
 			return
 		}
+		if method == http.MethodPost && !isSameOriginPost(r) {
+			writeJSONError(w, http.StatusForbidden, "cross-origin POST blocked by anti-CSRF guard")
+			return
+		}
 		fn(w, r)
 	}
+}
+
+func isSameOriginPost(r *http.Request) bool {
+	if sfs := strings.ToLower(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site"))); sfs != "" && sfs != "same-origin" && sfs != "none" {
+		return false
+	}
+	if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
+		u, err := url.Parse(origin)
+		if err != nil {
+			return false
+		}
+		if !strings.EqualFold(u.Host, r.Host) {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Server) isAuthorized(r *http.Request) bool {
@@ -457,6 +481,37 @@ func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
+func (s *Server) handleAdvisorConfig(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, advisor.GetConfigStatus())
+}
+
+func (s *Server) handleAdvisorChat(w http.ResponseWriter, r *http.Request) {
+	var req advisor.ChatRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid advisor chat payload")
+		return
+	}
+	s.mu.RLock()
+	card := s.active
+	hasRun := s.hasRun
+	s.mu.RUnlock()
+
+	resp, err := advisor.Ask(r.Context(), req, advisor.InputContext{
+		Scorecard:   card,
+		HasRun:      hasRun,
+		BinDir:      s.cfg.BinDir,
+		CustomPath:  s.cfg.CustomPath,
+		HistoryPath: s.cfg.HistoryPath,
+		Resolver:    s.cfg.Resolver,
+		Exec:        s.cfg.Exec,
+	})
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -501,6 +556,24 @@ func (s *Server) handleAssets(w http.ResponseWriter, r *http.Request) {
 	clean := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
 	if clean == "" || clean == "." {
 		clean = "index.html"
+	}
+	if clean == "index.html" && !s.cfg.NoAuth {
+		if qTok := strings.TrimSpace(r.URL.Query().Get("token")); qTok != "" {
+			if subtle.ConstantTimeCompare([]byte(qTok), []byte(s.cfg.Token)) == 1 {
+				http.SetCookie(w, &http.Cookie{
+					Name:     sessionCookieName,
+					Value:    s.cfg.Token,
+					Path:     "/",
+					HttpOnly: true,
+					SameSite: http.SameSiteStrictMode,
+					Secure:   r.TLS != nil,
+				})
+				http.Redirect(w, r, "/", http.StatusFound)
+				return
+			}
+			writeJSONError(w, http.StatusUnauthorized, "invalid bootstrap token")
+			return
+		}
 	}
 	f, err := s.assetSub.Open(clean)
 	if err != nil {

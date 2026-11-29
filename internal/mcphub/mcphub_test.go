@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -38,11 +39,16 @@ func mockExec(_ context.Context, binary string, _ ...string) verifier.ExecResult
 
 func TestServeInitializeListAndAll10Tools(t *testing.T) {
 	defs := ToolDefinitions()
-	if len(defs) != 12 {
-		t.Fatalf("ToolDefinitions() = %d tools, want 12", len(defs))
+	if len(defs) != 14 {
+		t.Fatalf("ToolDefinitions() = %d tools, want 14", len(defs))
 	}
 
-	histPath := filepath.Join(t.TempDir(), "sim-runs.ndjson")
+	tmpDir := t.TempDir()
+	histPath := filepath.Join(tmpDir, "sim-runs.ndjson")
+	baseCardPath := filepath.Join(tmpDir, "base-card.json")
+	if err := os.WriteFile(baseCardPath, []byte(`{"campaign":"v0.2.0","grade":"A+","detection_rate_pct":100,"false_positive_rate_pct":0}`), 0o600); err != nil {
+		t.Fatalf("write base card: %v", err)
+	}
 	hub := New(Config{
 		HistoryPath: histPath,
 		Resolver:    mockResolver,
@@ -66,6 +72,8 @@ func TestServeInitializeListAndAll10Tools(t *testing.T) {
 		`{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"ancalagon_verify_history","arguments":{"limit":5}}}`,
 		`{"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"ancalagon_attack_matrix","arguments":{"format":"navigator"}}}`,
 		`{"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"ancalagon_export_sarif","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"ancalagon_advisor_ask","arguments":{"prompt":"Summarize gaps and ledger","mode":"local"}}}`,
+		`{"jsonrpc":"2.0","id":17,"method":"tools/call","params":{"name":"ancalagon_diff_scorecards","arguments":{"base_path":` + jsonString(baseCardPath) + `,"format":"json"}}}`,
 	}
 
 	var out bytes.Buffer
@@ -74,9 +82,9 @@ func TestServeInitializeListAndAll10Tools(t *testing.T) {
 	}
 
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	// 15 responses (notifications/initialized omits response)
-	if len(lines) != 15 {
-		t.Fatalf("got %d JSON-RPC responses, want 15\noutput:\n%s", len(lines), out.String())
+	// 17 responses (notifications/initialized omits response)
+	if len(lines) != 17 {
+		t.Fatalf("got %d JSON-RPC responses, want 17\noutput:\n%s", len(lines), out.String())
 	}
 
 	for idx, line := range lines {
@@ -94,7 +102,8 @@ func TestServeInitializeListAndAll10Tools(t *testing.T) {
 	}
 
 	// Verify scope check blocked AWS IMDS (id=7, response index 6), history recorded seq=1 (id=13, response index 12),
-	// attack_matrix returned Navigator layer (id=14, response index 13), and export_sarif returned SARIF 2.1.0 (id=15, response index 14).
+	// attack_matrix returned Navigator layer (id=14, index 13), export_sarif returned SARIF 2.1.0 (id=15, index 14),
+	// advisor_ask returned grounded read_only advice (id=16, index 15), and diff_scorecards returned delta (id=17, index 16).
 	if !strings.Contains(lines[6], `"allowed":false`) {
 		t.Fatalf("expected IMDS check_scope to be blocked, got: %s", lines[6])
 	}
@@ -107,6 +116,17 @@ func TestServeInitializeListAndAll10Tools(t *testing.T) {
 	if !strings.Contains(lines[14], `"2.1.0"`) {
 		t.Fatalf("expected SARIF 2.1.0 payload, got: %s", lines[14])
 	}
+	if !strings.Contains(lines[15], `"read_only":true`) {
+		t.Fatalf("expected read_only advisor reply, got: %s", lines[15])
+	}
+	if !strings.Contains(lines[16], `"base_campaign"`) {
+		t.Fatalf("expected diff_scorecards response, got: %s", lines[16])
+	}
+}
+
+func jsonString(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
 }
 
 func TestServeRejectsOversizedLine(t *testing.T) {

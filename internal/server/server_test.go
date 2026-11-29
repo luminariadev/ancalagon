@@ -116,4 +116,46 @@ func TestLoopbackSecurityHeadersAuthAndEndpoints(t *testing.T) {
 			t.Fatalf("export format=%s failed: %d", q, erec.Code)
 		}
 	}
+
+	// Token bootstrap redirect sets HttpOnly cookie and strips query token.
+	breq := httptest.NewRequest(http.MethodGet, "/?token="+srv.Token(), nil)
+	brec := httptest.NewRecorder()
+	h.ServeHTTP(brec, breq)
+	if brec.Code != http.StatusFound || brec.Header().Get("Location") != "/" {
+		t.Fatalf("expected 302 redirect to / on valid bootstrap token, got code=%d loc=%q", brec.Code, brec.Header().Get("Location"))
+	}
+	cookies := brec.Result().Cookies()
+	if len(cookies) == 0 || cookies[0].Name != sessionCookieName {
+		t.Fatalf("expected %s cookie on bootstrap redirect", sessionCookieName)
+	}
+
+	// Cookie works on GET /api/v1/advisor/config.
+	creq := httptest.NewRequest(http.MethodGet, "/api/v1/advisor/config", nil)
+	creq.AddCookie(cookies[0])
+	crec := httptest.NewRecorder()
+	h.ServeHTTP(crec, creq)
+	if crec.Code != http.StatusOK || !strings.Contains(crec.Body.String(), `"read_only":true`) {
+		t.Fatalf("advisor config failed: code=%d body=%s", crec.Code, crec.Body.String())
+	}
+
+	// Anti-CSRF blocks cross-origin POST.
+	csrfReq := httptest.NewRequest(http.MethodPost, "/api/v1/advisor/chat", bytes.NewBufferString(`{"prompt":"gaps"}`))
+	csrfReq.Host = "127.0.0.1:18792"
+	csrfReq.Header.Set("Origin", "https://evil.example")
+	csrfReq.Header.Set("Authorization", "Bearer "+srv.Token())
+	csrfRec := httptest.NewRecorder()
+	h.ServeHTTP(csrfRec, csrfReq)
+	if csrfRec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 anti-CSRF block, got %d", csrfRec.Code)
+	}
+
+	// Advisor chat returns grounded read-only assessment.
+	chatReq := httptest.NewRequest(http.MethodPost, "/api/v1/advisor/chat", bytes.NewBufferString(`{"prompt":"Summarize gaps and ATT&CK matrix","mode":"local"}`))
+	chatReq.Header.Set("Authorization", "Bearer "+srv.Token())
+	chatReq.Header.Set("Content-Type", "application/json")
+	chatRec := httptest.NewRecorder()
+	h.ServeHTTP(chatRec, chatReq)
+	if chatRec.Code != http.StatusOK || !strings.Contains(chatRec.Body.String(), `"read_only":true`) {
+		t.Fatalf("advisor chat failed: code=%d body=%s", chatRec.Code, chatRec.Body.String())
+	}
 }

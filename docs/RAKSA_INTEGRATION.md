@@ -54,6 +54,20 @@ Use this five-step loop whenever developing new rules inside any `raksa-*` repos
 
 Run targeted layer validation inside a Raksa repository pull request or release workflow:
 
+```yaml
+# Reusable Purple Team Gate inside any luminariadev/raksa-* GitHub workflow
+- name: Run Ancalagon Purple Team Gate
+  uses: luminariadev/ancalagon@v0.3.0
+  with:
+    campaign: l4
+    bin-dir: ./bin
+    format: sarif
+    output: bas-scorecard.sarif
+    fail-on-gap: "true"
+```
+
+Or run the CLI directly inside custom CI runners:
+
 ```bash
 # Example: inside raksa-pipeguard CI after building ./raksa-pipeguard
 ancalagon verify \
@@ -63,6 +77,7 @@ ancalagon verify \
   --fail-on-gap \
   --format markdown \
   --output pipeguard-bas-scorecard.md
+ancalagon diff prev-scorecard.json current-scorecard.json --fail-on-regression
 ```
 
 Exit code `2` signals a regression cleanly without masking missing detections behind green unit mocks.

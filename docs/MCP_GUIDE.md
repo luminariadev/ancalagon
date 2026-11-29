@@ -34,7 +34,7 @@ Protocol details:
 
 ---
 
-## Exposed Tools (12 Tools)
+## Exposed Tools (14 Tools)
 
 ### 1. `ancalagon_doctor`
 Inspects installed Raksa L1-L7 binaries (`ready`, `missing`, `error`), versions, paths, and SHA-256 checksums.
@@ -83,6 +83,14 @@ Aggregates all scenarios into a MITRE ATT&CK coverage matrix or ATT&CK Navigator
 ### 12. `ancalagon_export_sarif`
 Exports cached or live BAS gap findings in OASIS SARIF 2.1.0 format for GitHub Code Scanning or L7 suite aggregation.
 - **Arguments:** `campaign` (optional string), `bin_dir` (optional string), `custom_path` (optional string)
+
+### 13. `ancalagon_advisor_ask`
+Queries Ancalagon's strictly read-only Purple Advisor (`local`, `ollama`, or `byok`) grounded in active Scorecard, ATT&CK matrix, and history telemetry.
+- **Arguments:** `prompt` (**required** string), `mode` (optional `local` | `ollama` | `byok`), `model` (optional string), `endpoint` (optional URL)
+
+### 14. `ancalagon_diff_scorecards`
+Compares a baseline JSON Scorecard against a head JSON Scorecard (or cached active Scorecard) to report TPR/FPR deltas and regressions.
+- **Arguments:** `base_path` (**required** string), `head_path` (optional string), `format` (optional `json` | `markdown` | `table`)
 
 ---
 

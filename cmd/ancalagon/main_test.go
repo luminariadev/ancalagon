@@ -152,4 +152,52 @@ func TestCLIScorecardGapsAndHistory(t *testing.T) {
 	if !strings.Contains(out.String(), `"version": "2.1.0"`) {
 		t.Fatalf("expected sarif 2.1.0 output: %s", out.String())
 	}
+
+	// Verify TUI piped command sequence cleanly exits zero with zero ANSI.
+	out.Reset()
+	errBuf.Reset()
+	tuiIn := strings.NewReader("/matrix\n/ask summarize posture\n/quit\n")
+	if code := run([]string{"tui", "--input", cardPath, "--history", histPath, "--no-color"}, tuiIn, &out, &errBuf); code != exitOK {
+		t.Fatalf("tui exit=%d stderr=%s", code, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "Ancalagon MITRE ATT&CK Matrix") || !strings.Contains(out.String(), "Read-Only Purple Advisor") {
+		t.Fatalf("unexpected tui output: %s", out.String())
+	}
+
+	// Verify diff detects regression against clean baseline with exitGaps=2.
+	cleanPath := filepath.Join(tmp, "clean-base.json")
+	cleanCard := schema.Scorecard{
+		Campaign:         "base",
+		Grade:            "A+",
+		DetectionRatePct: 100.0,
+		Results: []schema.ScenarioOutcome{
+			{ScenarioID: "ANC-L1-001", Layer: "l1", MitreAttack: "T1046", Status: schema.StatusPass},
+		},
+	}
+	cleanRaw, _ := json.Marshal(cleanCard)
+	if err := os.WriteFile(cleanPath, cleanRaw, 0o600); err != nil {
+		t.Fatalf("write clean base card: %v", err)
+	}
+	headCard := schema.Scorecard{
+		Campaign:         "head",
+		Grade:            "F",
+		DetectionRatePct: 0.0,
+		Results: []schema.ScenarioOutcome{
+			{ScenarioID: "ANC-L1-001", Layer: "l1", MitreAttack: "T1046", Status: schema.StatusBlindSpot},
+		},
+	}
+	headRaw, _ := json.Marshal(headCard)
+	headPath := filepath.Join(tmp, "head.json")
+	if err := os.WriteFile(headPath, headRaw, 0o600); err != nil {
+		t.Fatalf("write head card: %v", err)
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if code := run([]string{"diff", cleanPath, headPath, "--fail-on-regression", "--no-color"}, strings.NewReader(""), &out, &errBuf); code != exitGaps {
+		t.Fatalf("expected exitGaps (%d) on regression diff, got %d stderr=%s", exitGaps, code, errBuf.String())
+	}
+	if code := run([]string{"diff", cleanPath, cleanPath, "--fail-on-regression", "--no-color"}, strings.NewReader(""), &out, &errBuf); code != exitOK {
+		t.Fatalf("expected exitOK on identical diff, got %d", code)
+	}
 }

@@ -8,7 +8,7 @@ COPY cmd ./cmd
 COPY internal ./internal
 COPY scenarios ./scenarios
 
-ARG VERSION=0.2.0
+ARG VERSION=0.3.0
 ARG COMMIT=docker
 ARG BUILD_DATE=unknown
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \

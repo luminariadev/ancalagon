@@ -4,7 +4,7 @@
 
 ### Authorized Breach & Attack Simulation (BAS) & Closed-Loop Purple Team Validation Suite (Layer 1 to Layer 7)
 
-Unifying non-destructive L1-L7 attack verification paired with the **Raksa Security Suite** (**62 calibrated scenarios | Apple Liquid Glass Web UI (`Simple` + `Pro` + `Guide`) | MITRE ATT&CK Heatmap & Navigator v4.5 | SARIF 2.1.0 | 12 MCP tools | Short CLI alias `bhaya`**).
+Unifying non-destructive L1-L7 attack verification paired with the **Raksa Security Suite** (**62 calibrated scenarios | Rounded TrueColor TUI | Apple Liquid Glass Web UI | Tauri v2 Desktop | Read-Only BYOK Purple Advisor | 14 MCP tools | Short CLI alias `bhaya`**).
 
 [![CI](https://github.com/luminariadev/ancalagon/actions/workflows/ci.yml/badge.svg)](https://github.com/luminariadev/ancalagon/actions/workflows/ci.yml)
 [![Release](https://github.com/luminariadev/ancalagon/actions/workflows/release.yml/badge.svg)](https://github.com/luminariadev/ancalagon/actions/workflows/release.yml)
@@ -13,8 +13,11 @@ Unifying non-destructive L1-L7 attack verification paired with the **Raksa Secur
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Go Version](https://img.shields.io/badge/go-1.24%2B-00ADD8.svg)](go.mod)
 [![Scenarios](https://img.shields.io/badge/scenarios-62%20(L1--L7)-10b981.svg)](docs/SCENARIO_AUTHORING.md)
-[![MCP Tools](https://img.shields.io/badge/MCP-12%20tools-6f42c1.svg)](docs/MCP_GUIDE.md)
+[![MCP Tools](https://img.shields.io/badge/MCP-14%20tools-6f42c1.svg)](docs/MCP_GUIDE.md)
+[![TUI](https://img.shields.io/badge/TUI-Rounded%20TrueColor-38bdf8.svg)](docs/ARCHITECTURE.md)
 [![Web UI](https://img.shields.io/badge/Web%20UI-Apple%20Liquid%20Glass-0ea5e9.svg)](docs/ARCHITECTURE.md)
+[![Desktop](https://img.shields.io/badge/Desktop-Tauri%20v2-1f6feb.svg)](desktop/README.md)
+[![Advisor](https://img.shields.io/badge/Advisor-BYOK%20Read--Only-10b981.svg)](docs/ARCHITECTURE.md)
 [![SARIF](https://img.shields.io/badge/SARIF-2.1.0-orange.svg)](docs/RAKSA_INTEGRATION.md)
 [![CLI Alias](https://img.shields.io/badge/alias-bhaya-38bdf8.svg)](docs/GETTING_STARTED.md)
 
@@ -46,7 +49,8 @@ Ancalagon closes that loop automatically:
 2. **Runtime Sandbox Synthesis:** Builds clean or attack-patterned fixtures strictly at runtime inside an isolated temp workspace, leaving zero raw malware binaries or secret literals committed inside source control.
 3. **Closed-Loop Raksa Oracle Execution (L1-L7):** Runs the matching **Raksa** binary (`raksa-netguard`, `raksa-hostguard`, `raksa-webshield`, `raksa-pipeguard`, `raksa-iocscan`, `raksa-siem`, `raksa`) directly against the simulated artifact.
 4. **Scorecard, ATT&CK Heatmap, SARIF 2.1.0 & Gap Reports:** Measures **True Positive Rate (TPR)**, **False Positive Rate (FPR)** across benign controls, and **Mean Latency (ms)**, routing any `BLIND_SPOT` or `FALSE_POSITIVE` straight to the owning `luminariadev/raksa-*` repository.
-5. **Apple Liquid Glass Workbench (`ancalagon ui`):** Embedded zero-dependency UI (`Simple` Mode + `Pro` Heatmap & Explorer + built-in `Guide`, Dark Glass & Light Glass themes) under strict `100/100 (A+)` Content-Security-Policy with SSE live progress.
+5. **Interactive Interfaces Everywhere (`tui`, `ui`, & `desktop/`)**: Choose between the **Rounded TrueColor TUI (`ancalagon tui`)** with Simple/Pro menus, the embedded **Apple Liquid Glass Web UI (`ancalagon ui`)** under strict `100/100` CSP, or the pure-Rust **Tauri v2 Desktop App (`desktop/`)**.
+6. **Read-Only BYOK Purple Advisor (`internal/advisor`) & Reusable CI Gate (`action.yml`)**: Grounded telemetry Q&A across Offline Deterministic, Local Ollama, and external BYOK APIs (plus `ancalagon diff` regression detection).
 
 ---
 
@@ -84,8 +88,12 @@ ancalagon verify --campaign full
 ancalagon attack-matrix --format navigator --output coverage.navigator.json
 ancalagon verify --campaign full --format sarif --output scorecard.sarif
 
-# 4. Launch embedded Apple Liquid Glass Web UI (Simple + Pro + Guide)
+# 4. Launch embedded Apple Liquid Glass Web UI or Interactive TUI
 ancalagon ui
+ancalagon tui
+
+# 5. Compare two Scorecards for regressions in CI
+ancalagon diff baseline.json head.json --fail-on-regression
 ```
 
 See [Getting Started](docs/GETTING_STARTED.md) for a beginner-friendly walkthrough and SHA-256 installer scripts.
@@ -94,7 +102,7 @@ See [Getting Started](docs/GETTING_STARTED.md) for a beginner-friendly walkthrou
 
 ## Layer 1-7 Raksa Coverage Matrix (`62 Scenarios`)
 
-Ancalagon `v0.2.0` ships **62 embedded scenarios** (**53 positive attack & evasion simulations** + **9 benign negative controls**) mapped to **MITRE ATT&CK** and **MITRE D3FEND**:
+Ancalagon `v0.3.0` ships **62 embedded scenarios** (**53 positive attack & evasion simulations** + **9 benign negative controls**) mapped to **MITRE ATT&CK** and **MITRE D3FEND**:
 
 | Layer | Raksa Tool | Binary | Language | Total Scenarios | Positive | Benign Control |
 |---|---|---|---|---:|---:|---:|
@@ -137,24 +145,26 @@ Ancalagon `v0.2.0` ships **62 embedded scenarios** (**53 positive attack & evasi
 | `ancalagon verify` | Execute full closed-loop L1-L7 verification and record hash-chained history |
 | `ancalagon scorecard` | Render live or `--input` JSON in `table`, `json`, `markdown`, `html`, or `sarif` |
 | `ancalagon gaps` | List `BLIND_SPOT`, `FALSE_POSITIVE`, `SLOW_DETECTION`, and `TOOL_MISSING` items per Raksa repo |
+| `ancalagon diff` | Compare baseline vs head Scorecard JSON files (`--fail-on-regression`) |
 | `ancalagon attack-matrix` | Export MITRE ATT&CK matrix (`table`, `json`, `markdown`, `navigator` v4.5) |
-| `ancalagon ui` | Start embedded Apple Liquid Glass Web UI (`127.0.0.1:18792`, `100/100` CSP) |
+| `ancalagon ui` | Start embedded Apple Liquid Glass Web UI (`127.0.0.1:18792`, `100/100` CSP, Purple Advisor) |
+| `ancalagon tui` | Launch interactive Rounded TrueColor terminal workbench (`Simple` + `Pro` + `Advisor`) |
 | `ancalagon history` | Inspect and cryptographically verify `~/.ancalagon/sim-runs.ndjson` (`--verify`) |
-| `ancalagon mcp` | Launch the 12-tool stdio JSON-RPC 2.0 MCP server |
+| `ancalagon mcp` | Launch the 14-tool stdio JSON-RPC 2.0 MCP server |
 | `ancalagon init` | Create a starter non-destructive custom YAML scenario file (`ancalagon.custom.yaml`) |
 
 **Deterministic Exit Codes:**
 - `0` - All checks passed cleanly
 - `1` - Usage error, blocked safety guardrail, malformed scenario/report, or tamper failure
-- `2` - Open detection gaps exceeded CI threshold (`--fail-on-gap` or `--max-gaps N`)
+- `2` - Open detection gaps or regressions exceeded CI threshold (`--fail-on-gap`, `--max-gaps`, or `--fail-on-regression`)
 
 ---
 
 ## Model Context Protocol (MCP) Server
 
-Ancalagon ships a native stdio JSON-RPC 2.0 MCP server (`ancalagon mcp`) bounded at **2 MiB per request** exposing **12 agent tools**:
+Ancalagon ships a native stdio JSON-RPC 2.0 MCP server (`ancalagon mcp`) bounded at **2 MiB per request** exposing **14 agent tools**:
 
-`ancalagon_doctor`, `ancalagon_list_scenarios`, `ancalagon_describe_scenario`, `ancalagon_check_scope`, `ancalagon_run_scenario`, `ancalagon_run_campaign`, `ancalagon_verify_raksa`, `ancalagon_scorecard`, `ancalagon_gap_report`, `ancalagon_verify_history`, `ancalagon_attack_matrix`, and `ancalagon_export_sarif`.
+`ancalagon_doctor`, `ancalagon_list_scenarios`, `ancalagon_describe_scenario`, `ancalagon_check_scope`, `ancalagon_run_scenario`, `ancalagon_run_campaign`, `ancalagon_verify_raksa`, `ancalagon_scorecard`, `ancalagon_gap_report`, `ancalagon_verify_history`, `ancalagon_attack_matrix`, `ancalagon_export_sarif`, `ancalagon_advisor_ask`, and `ancalagon_diff_scorecards`.
 
 See [MCP Integration Guide](docs/MCP_GUIDE.md) for setup and schemas.
 
@@ -163,9 +173,10 @@ See [MCP Integration Guide](docs/MCP_GUIDE.md) for setup and schemas.
 ## Documentation Index
 
 - [Getting Started](docs/GETTING_STARTED.md) - Zero-to-first-scorecard guide for beginners & Purple Teams
+- [Desktop App (Tauri v2)](desktop/README.md) - Pure-Rust desktop shell with isolated loopback sidecar
 - [Safety & Ethics Guardrails](docs/SAFETY_AND_ETHICS.md) - Fail-closed sandbox isolation & loopback enforcement
 - [Scenario Authoring Guide](docs/SCENARIO_AUTHORING.md) - Custom YAML packs, drivers, and benign controls
-- [Raksa Integration Guide](docs/RAKSA_INTEGRATION.md) - Exact L1-L7 CLI invocation contracts and closed-loop patching workflow
-- [Architecture](docs/ARCHITECTURE.md) - Package structure, Glass Web UI, scoring math, and hash-chained ledger
-- [MCP Guide](docs/MCP_GUIDE.md) - Stdio JSON-RPC 2.0 setup and 12-tool schema reference
+- [Raksa Integration Guide](docs/RAKSA_INTEGRATION.md) - Exact L1-L7 CLI invocation contracts and reusable GitHub Action (`action.yml`)
+- [Architecture](docs/ARCHITECTURE.md) - Package structure, Glass Web UI, TUI, BYOK Advisor, and hash-chained ledger
+- [MCP Guide](docs/MCP_GUIDE.md) - Stdio JSON-RPC 2.0 setup and 14-tool schema reference
 - [Security Policy](SECURITY.md) | [Contributing](CONTRIBUTING.md) | [Changelog](CHANGELOG.md) | [License (Apache-2.0)](LICENSE)

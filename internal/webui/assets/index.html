@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ancalagon Glass Workbench (v0.2.0) | Closed-Loop BAS & Purple Team</title>
+  <title>Ancalagon Glass Workbench (v0.3.0) | Closed-Loop BAS & Purple Team</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -18,7 +18,7 @@
           <div class="brand-title">
             <span>Ancalagon</span>
             <span class="pill pill-alias">alias: bhaya</span>
-            <span id="hdr-version" class="pill pill-ver">v0.2.0</span>
+            <span id="hdr-version" class="pill pill-ver">v0.3.0</span>
           </div>
           <div class="brand-sub">Authorized BAS & Closed-Loop Purple Team Validation (Raksa L1-L7)</div>
         </div>
@@ -130,6 +130,35 @@
           <span id="gaps-pill" class="pill pill-clean">0 Open Gaps</span>
         </div>
         <div id="gaps-container" class="gaps-list"></div>
+      </section>
+
+      <section class="glass panel">
+        <div class="panel-head">
+          <div class="advisor-title">
+            <h2>Ask Purple Advisor</h2>
+            <span class="pill pill-clean">Read-Only</span>
+          </div>
+          <div class="advisor-controls">
+            <select id="advisor-mode" class="input input-sm" aria-label="Advisor mode">
+              <option value="local">Local Offline</option>
+              <option value="ollama">Local Ollama</option>
+              <option value="byok">External BYOK</option>
+            </select>
+          </div>
+        </div>
+        <div class="chip-row">
+          <button class="btn btn-small advisor-chip" data-prompt="Summarize L1-L7 posture and detection gaps" type="button">Summarize posture</button>
+          <button class="btn btn-small advisor-chip" data-prompt="Check MITRE ATT&CK coverage and doctor readiness" type="button">ATT&amp;CK &amp; Doctor</button>
+          <button class="btn btn-small advisor-chip" data-prompt="Verify SHA-256 history ledger integrity" type="button">Verify ledger</button>
+        </div>
+        <div class="advisor-form">
+          <input id="advisor-input" class="input advisor-input" type="text" placeholder="Ask about Raksa gaps, MITRE ATT&amp;CK coverage, or ledger integrity...">
+          <button id="advisor-send-btn" class="btn btn-primary" type="button">Ask</button>
+        </div>
+        <div id="advisor-output" class="advisor-output hidden">
+          <div id="advisor-tools" class="chip-row"></div>
+          <pre id="advisor-reply" class="advisor-reply"></pre>
+        </div>
       </section>
 
       <!-- PRO ONLY WORKBENCH PANELS -->

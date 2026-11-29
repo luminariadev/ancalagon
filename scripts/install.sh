@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO="luminariadev/ancalagon"
-VERSION="${ANCALAGON_VERSION:-v0.2.0}"
+VERSION="${ANCALAGON_VERSION:-v0.3.0}"
 INSTALL_DIR="${ANCALAGON_INSTALL_DIR:-$HOME/.local/bin}"
 ALIAS_NAME="${ANCALAGON_ALIAS:-}"
 

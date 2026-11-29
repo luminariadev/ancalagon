@@ -24,6 +24,7 @@ import (
 	"github.com/luminariadev/ancalagon/internal/schema"
 	"github.com/luminariadev/ancalagon/internal/server"
 	"github.com/luminariadev/ancalagon/internal/store"
+	"github.com/luminariadev/ancalagon/internal/tui"
 	"github.com/luminariadev/ancalagon/internal/verifier"
 )
 
@@ -74,6 +75,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return cmdAttackMatrix(rest, stdout, stderr)
 	case "ui", "web", "serve":
 		return cmdUI(rest, stdout, stderr)
+	case "tui":
+		return cmdTUI(rest, stdin, stdout, stderr)
+	case "diff":
+		return cmdDiff(rest, stdout, stderr)
 	case "history":
 		return cmdHistory(rest, stdout, stderr)
 	case "mcp":
@@ -108,12 +113,18 @@ func commonValueFlags() map[string]bool {
 		"--output":      true,
 		"-input":        true,
 		"--input":       true,
+		"-base":         true,
+		"--base":        true,
+		"-head":         true,
+		"--head":        true,
 		"-history":      true,
 		"--history":     true,
 		"-listen":       true,
 		"--listen":      true,
 		"-token":        true,
 		"--token":       true,
+		"-token-env":    true,
+		"--token-env":   true,
 		"-concurrency":  true,
 		"--concurrency": true,
 		"-timeout":      true,
@@ -809,6 +820,7 @@ func cmdUI(args []string, stdout, stderr io.Writer) int {
 	historyPath := fs.String("history", "", "Custom history store path (default ~/.ancalagon/sim-runs.ndjson)")
 	inputPath := fs.String("input", "", "Optional JSON Scorecard file to preload into the UI")
 	token := fs.String("token", "", "Explicit session bearer token (auto-generated when omitted)")
+	tokenEnv := fs.String("token-env", "", "Environment variable holding session bearer token")
 	noAuth := fs.Bool("no-auth", false, "Disable token authentication for local single-user preview")
 	allowRemote := fs.Bool("allow-remote", false, "Allow non-loopback listen address")
 	noOpen := fs.Bool("no-open", false, "Do not launch system browser automatically")
@@ -819,13 +831,18 @@ func cmdUI(args []string, stdout, stderr io.Writer) int {
 		return exitErr
 	}
 
+	resolvedToken := strings.TrimSpace(*token)
+	if resolvedToken == "" && strings.TrimSpace(*tokenEnv) != "" {
+		resolvedToken = strings.TrimSpace(os.Getenv(strings.TrimSpace(*tokenEnv)))
+	}
+
 	srv, err := server.New(server.Config{
 		ListenAddr:  *listen,
 		BinDir:      *binDir,
 		CustomPath:  *custom,
 		HistoryPath: *historyPath,
 		InputCard:   *inputPath,
-		Token:       *token,
+		Token:       resolvedToken,
 		NoAuth:      *noAuth,
 		AllowRemote: *allowRemote,
 		Concurrency: *concurrency,
@@ -853,6 +870,109 @@ func cmdUI(args []string, stdout, stderr io.Writer) int {
 	if err := srv.ListenAndServe(ctx); err != nil {
 		fmt.Fprintf(stderr, "error: ui server failed: %v\n", err)
 		return exitErr
+	}
+	return exitOK
+}
+
+func cmdTUI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	fs := newFlagSet("tui", stderr)
+	binDir := fs.String("bin-dir", "", "Directory containing compiled Raksa binaries")
+	custom := fs.String("custom", "", "Optional custom YAML scenario file or directory")
+	inputPath := fs.String("input", "", "Optional JSON Scorecard file to preload")
+	historyPath := fs.String("history", "", "Custom history store path")
+	concurrency := fs.Int("concurrency", 4, "Concurrent BAS execution workers")
+	timeout := fs.Duration("timeout", 20*time.Second, "Per-scenario verification timeout")
+	noColor := fs.Bool("no-color", false, "Disable ANSI TrueColor output")
+	forceColor := fs.Bool("color", false, "Force ANSI TrueColor output")
+
+	if err := fs.Parse(reorderArgs(args, commonValueFlags())); err != nil {
+		return exitErr
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	err := tui.Run(ctx, tui.Options{
+		BinDir:      *binDir,
+		CustomPath:  *custom,
+		InputPath:   *inputPath,
+		HistoryPath: *historyPath,
+		Concurrency: *concurrency,
+		Timeout:     *timeout,
+		NoColor:     *noColor,
+		ForceColor:  *forceColor,
+	}, stdin, stdout)
+	if err != nil && !errors.Is(err, context.Canceled) {
+		fmt.Fprintf(stderr, "error: tui failed: %v\n", err)
+		return exitErr
+	}
+	return exitOK
+}
+
+func cmdDiff(args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("diff", stderr)
+	baseFlag := fs.String("base", "", "Baseline JSON Scorecard path")
+	headFlag := fs.String("head", "", "Head JSON Scorecard path")
+	formatStr := fs.String("format", "table", "Output format (table | json | markdown)")
+	outPath := fs.String("output", "", "Optional output file path")
+	failOnRegression := fs.Bool("fail-on-regression", false, "Exit with code 2 when any scenario regresses or TPR drops")
+	noColor := fs.Bool("no-color", false, "Disable ANSI terminal colors")
+	_ = fs.Bool("color", false, "Enable ANSI terminal colors when supported")
+
+	if err := fs.Parse(reorderArgs(args, commonValueFlags())); err != nil {
+		return exitErr
+	}
+
+	basePath := strings.TrimSpace(*baseFlag)
+	headPath := strings.TrimSpace(*headFlag)
+	if basePath == "" && fs.NArg() > 0 {
+		basePath = strings.TrimSpace(fs.Arg(0))
+	}
+	if headPath == "" && fs.NArg() > 1 {
+		headPath = strings.TrimSpace(fs.Arg(1))
+	}
+	if basePath == "" || headPath == "" {
+		fmt.Fprintln(stderr, "error: base and head Scorecard JSON paths are required (usage: ancalagon diff <base.json> <head.json>)")
+		return exitErr
+	}
+
+	baseRaw, err := os.ReadFile(basePath)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: read base %s: %v\n", basePath, err)
+		return exitErr
+	}
+	headRaw, err := os.ReadFile(headPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: read head %s: %v\n", headPath, err)
+		return exitErr
+	}
+	var baseCard, headCard schema.Scorecard
+	if err := json.Unmarshal(baseRaw, &baseCard); err != nil {
+		fmt.Fprintf(stderr, "error: parse base %s: %v\n", basePath, err)
+		return exitErr
+	}
+	if err := json.Unmarshal(headRaw, &headCard); err != nil {
+		fmt.Fprintf(stderr, "error: parse head %s: %v\n", headPath, err)
+		return exitErr
+	}
+
+	fmtKind, err := report.ParseFormat(*formatStr)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return exitErr
+	}
+	diff := report.DiffScorecards(baseCard, headCard)
+	effectiveNoColor := *noColor || strings.TrimSpace(*outPath) != ""
+	rendered, err := report.RenderDiff(diff, fmtKind, effectiveNoColor)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return exitErr
+	}
+	if err := writeOutputBytes(rendered, *outPath, stdout); err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return exitErr
+	}
+	if *failOnRegression && diff.HasRegressions {
+		return exitGaps
 	}
 	return exitOK
 }
@@ -887,24 +1007,26 @@ COMMANDS:
   verify         Run full closed-loop L1-L7 BAS verification against Raksa
   scorecard      Render a Scorecard (live or --input json) in table/json/markdown/html/sarif
   gaps           Display Raksa detection gaps mapped to target repositories
+  diff           Compare two Scorecard JSON reports for detection regressions (--fail-on-regression)
   attack-matrix  Export MITRE ATT&CK coverage heatmap or Navigator v4.5 layer JSON
-  ui             Launch embedded Apple Liquid Glass Web Workbench (Simple, Pro, Guide)
+  ui             Launch embedded Apple Liquid Glass Web Workbench (Simple, Pro, Guide, Purple Advisor)
+  tui            Launch interactive Rounded TrueColor terminal workbench (Simple + Pro + Advisor)
   history        Show and verify SHA-256 hash-chained BAS simulation runs
-  mcp            Start the 12-tool stdio JSON-RPC 2.0 MCP server
+  mcp            Start the 14-tool stdio JSON-RPC 2.0 MCP server
   init           Generate a starter custom BAS YAML scenario file
   version        Show version metadata
   help           Show this help screen
 
 EXIT CODES:
-  0  Verification passed cleanly (or --fail-on-gap not triggered)
+  0  Verification passed cleanly (or --fail-on-gap / --fail-on-regression not triggered)
   1  Usage, safety guardrail, or runtime execution error
-  2  Open detection gaps exceeded threshold (--fail-on-gap or --max-gaps)
+  2  Open detection gaps or regressions exceeded threshold
 
 EXAMPLES:
   ancalagon doctor
-  ancalagon list --layer l4
   ancalagon verify --campaign full --format sarif --output scorecard.sarif
-  ancalagon attack-matrix --format navigator --output coverage.navigator.json
+  ancalagon diff base.json head.json --fail-on-regression
+  ancalagon tui
   ancalagon ui --no-auth
 `, schema.ToolName, schema.Version, schema.AliasName)
 }

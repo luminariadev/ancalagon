@@ -43,7 +43,7 @@ jobs:
           go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
           "$(go env GOPATH)/bin/govulncheck" ./...
 
-      - name: Verify static build, CLI, SARIF, ATT&CK Matrix, MCP & Glass UI smoke checks
+      - name: Verify static build, CLI, TUI, Diff, SARIF, ATT&CK Matrix, MCP & Glass UI smoke checks
         run: |
           CGO_ENABLED=0 go build -trimpath -o /tmp/ancalagon ./cmd/ancalagon
           /tmp/ancalagon version
@@ -52,7 +52,8 @@ jobs:
           /tmp/ancalagon describe ANC-L4-001 --format json | grep -q '"raksa_tool": "raksa-pipeguard"'
           /tmp/ancalagon attack-matrix --format navigator | grep -q '"enterprise-attack"'
           /tmp/ancalagon init /tmp/custom.yaml --force
-          printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n' | /tmp/ancalagon mcp | grep -q 'ancalagon_attack_matrix'
+          printf "/matrix\n/ask summarize posture\n/quit\n" | /tmp/ancalagon tui --no-color | grep -q 'Read-Only Purple Advisor'
+          printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n' | /tmp/ancalagon mcp | grep -q 'ancalagon_advisor_ask'
 
           /tmp/ancalagon ui --listen 127.0.0.1:18792 --no-auth --no-open > /tmp/ancalagon-ui.log 2>&1 &
           UI_PID=$!
@@ -64,6 +65,22 @@ jobs:
             sleep 0.25
           done
           curl -fsSI http://localhost:18792/ | grep -qi "Content-Security-Policy"
+          curl -fsS -X POST -H "Content-Type: application/json" -d '{"mode":"local","prompt":"Summarize posture"}' http://localhost:18792/api/v1/advisor/chat | grep -q 'ancalagon_scorecard'
+
+  desktop-sidecar-check:
+    name: Tauri Config & Rust Sidecar Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - name: Validate Tauri config JSON & run pure-std sidecar tests
+        run: |
+          python3 -m json.tool desktop/src-tauri/tauri.conf.json > /dev/null
+          python3 -m json.tool desktop/src-tauri/capabilities/default.json > /dev/null
+          rustc --test desktop/src-tauri/src/sidecar.rs -o /tmp/sidecar_test
+          /tmp/sidecar_test
 
   docker-smoke:
     name: Distroless Container Build & Smoke Test

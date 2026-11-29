@@ -28,14 +28,14 @@ Think of Ancalagon as an **automated fire drill** for your security tools:
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/luminariadev/ancalagon/main/scripts/install.sh
 chmod +x install.sh
-./install.sh --version v0.2.0 --alias bhaya
+./install.sh --version v0.3.0 --alias bhaya
 ```
 
 **Windows (PowerShell):**
 
 ```powershell
 Invoke-WebRequest -UseBasicParsing -Uri https://raw.githubusercontent.com/luminariadev/ancalagon/main/scripts/install.ps1 -OutFile install.ps1
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -Version v0.2.0 -Alias bhaya
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Version v0.3.0 -Alias bhaya
 ```
 
 Passing `--alias bhaya` (or `-Alias bhaya`) installs an identical `bhaya` short command alongside `ancalagon`.
@@ -118,13 +118,15 @@ Finally, verify the entire L1-L7 Raksa suite and save a self-contained dark Glas
 ancalagon verify --campaign full --format html --output scorecard.html
 ```
 
-Need machine-readable artifacts for dashboards, SARIF Code Scanning, ATT&CK Navigator, or interactive visual review?
+Need machine-readable artifacts for dashboards, SARIF Code Scanning, ATT&CK Navigator, interactive visual review, or terminal TUI?
 
 ```bash
 ancalagon verify --campaign evasion
 ancalagon verify --campaign full --format json --output scorecard.json
 ancalagon scorecard --input scorecard.json --format sarif --output scorecard.sarif
 ancalagon attack-matrix --input scorecard.json --format navigator --output coverage.navigator.json
+ancalagon diff prev-scorecard.json scorecard.json --fail-on-regression
+ancalagon tui --input scorecard.json
 ancalagon ui --input scorecard.json
 ```
 

@@ -8,7 +8,7 @@ Ancalagon is a single static Go binary (`CGO_ENABLED=0`) with one external depen
 
 | Path | Responsibility |
 |---|---|
-| `cmd/ancalagon/main.go` | CLI entrypoint (`list`, `describe`, `run`, `campaign`, `verify`, `scorecard`, `gaps`, `attack-matrix`, `ui`, `doctor`, `history`, `mcp`, `init`, `version`, `help`) and deterministic exit codes (`0`, `1`, `2`) |
+| `cmd/ancalagon/main.go` | CLI entrypoint (`list`, `describe`, `run`, `campaign`, `verify`, `scorecard`, `gaps`, `diff`, `attack-matrix`, `ui`, `tui`, `doctor`, `history`, `mcp`, `init`, `version`, `help`) and deterministic exit codes (`0`, `1`, `2`) |
 | `scenarios/` | Embedded L1-L7 YAML scenario packs (`l1_network.yaml` .. `l7_orchestrator.yaml`, 62 total scenarios) exposed via `embed.FS` |
 | `internal/schema` | Data contracts (`Scenario`, `ScenarioOutcome`, `GapItem`, `LayerStat`, `Scorecard`, `DoctorToolStatus`), Raksa catalog, and grading math |
 | `internal/safety` | Fail-closed sandbox path guard (`ValidateSandboxPath`) and URL/lab scope enforcer (`ValidateTargetURL`, `CheckScope`) |
@@ -16,10 +16,13 @@ Ancalagon is a single static Go binary (`CGO_ENABLED=0`) with one external depen
 | `internal/sandbox` | Isolated per-scenario temp workspace lifecycle, loopback HTTP server, and runtime synthetic artifact generators (`synth_*`) |
 | `internal/verifier` | Binary resolution (`doctor`), 15 Raksa CLI drivers, expectation evaluator (`PASS`, `BLIND_SPOT`, `FALSE_POSITIVE`, `SLOW_DETECTION`, `TOOL_MISSING`, `TOOL_ERROR`), and worker pool |
 | `internal/store` | Thread-safe append, query, and SHA-256 hash-chain verifier over `~/.ancalagon/sim-runs.ndjson` |
-| `internal/report` | Renderers for terminal `table`, `json`, `markdown`, offline dark glass `html`, OASIS `sarif` 2.1.0, and ATT&CK Matrix / Navigator v4.5 (`attack.go`) |
-| `internal/webui` | Embedded zero-dependency Apple Liquid Glass UI (`index.html`, `styles.css`, `app.js`) with Simple, Pro, and Guide modes |
-| `internal/server` | Hardened loopback HTTP server (`127.0.0.1:18792`, `100/100` CSP, bearer/cookie auth, SSE telemetry) |
-| `internal/mcphub` | Bounded 2 MiB stdio JSON-RPC 2.0 MCP server exposing 12 tools and caching the active Scorecard |
+| `internal/report` | Renderers for terminal `table`, `json`, `markdown`, offline dark glass `html`, OASIS `sarif` 2.1.0, ATT&CK Matrix / Navigator v4.5 (`attack.go`), and regression `diff` (`diff.go`) |
+| `internal/advisor` | Read-only BYOK Purple Advisor supporting Offline Deterministic, Local Ollama, and external BYOK API modes |
+| `internal/tui` | Interactive Rounded TrueColor terminal workbench (`ancalagon tui`) with Simple/Pro menus and Advisor prompt |
+| `internal/webui` | Embedded zero-dependency Apple Liquid Glass UI (`index.html`, `styles.css`, `app.js`) with Simple, Pro, Guide, and Ask Purple Advisor |
+| `internal/server` | Hardened loopback HTTP server (`127.0.0.1:18792`, `100/100` CSP, bearer/cookie redirect auth, anti-CSRF guard, SSE telemetry) |
+| `internal/mcphub` | Bounded 2 MiB stdio JSON-RPC 2.0 MCP server exposing 14 tools and caching the active Scorecard |
+| `desktop/` | Pure-Rust `Tauri v2` (`#![forbid(unsafe_code)]`) native desktop shell wrapping `ancalagon ui` as an isolated loopback sidecar |
 
 ---
 

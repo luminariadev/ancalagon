@@ -340,21 +340,64 @@
 
   async function refreshAll() {
     try {
-      const [doc, scList, cardRes, mat, hist] = await Promise.all([
+      const [doc, scList, cardRes, mat, hist, advCfg] = await Promise.all([
         apiJSON("/api/v1/doctor"),
         apiJSON("/api/v1/scenarios"),
         apiJSON("/api/v1/scorecard"),
         apiJSON("/api/v1/attack-matrix"),
-        apiJSON("/api/v1/history")
+        apiJSON("/api/v1/history"),
+        apiJSON("/api/v1/advisor/config")
       ]);
       state.scenarios = scList.scenarios || [];
       renderDoctor(doc);
       renderScorecard(cardRes.scorecard, cardRes.has_run);
       renderAttackMatrix(mat);
       renderHistory(hist);
+      renderAdvisorConfig(advCfg);
       setStatus("idle", "Live state synchronized across L1-L7.", scList.total + " embedded/custom scenarios");
     } catch (err) {
       setStatus("err", err.message || "Failed loading dashboard");
+    }
+  }
+
+  function renderAdvisorConfig(cfg) {
+    if (!cfg) return;
+    const sel = byId("advisor-mode");
+    if (sel && sel.options && sel.options.length >= 3) {
+      sel.options[2].text = cfg.byok_configured ? "External BYOK (Ready)" : "External BYOK (Env unset)";
+    }
+  }
+
+  async function askAdvisor(promptText) {
+    const prompt = (promptText || "").trim();
+    if (!prompt) return;
+    const btn = byId("advisor-send-btn");
+    btn.disabled = true;
+    setStatus("busy", "Querying read-only Purple Advisor...", byId("advisor-mode").value);
+    try {
+      const resp = await apiJSON("/api/v1/advisor/chat", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          prompt: prompt,
+          mode: byId("advisor-mode").value
+        })
+      });
+      const outBox = byId("advisor-output");
+      const toolsBox = byId("advisor-tools");
+      const replyEl = byId("advisor-reply");
+      toolsBox.replaceChildren();
+      (resp.tool_calls || []).forEach(function (tc) {
+        const badge = makeBadge(tc.name + ": " + tc.summary, tc.status === "warning" ? "pill-warn" : "pill-clean");
+        toolsBox.appendChild(badge);
+      });
+      replyEl.textContent = resp.reply || "";
+      outBox.classList.remove("hidden");
+      setStatus("idle", "Purple Advisor answered (" + resp.mode + ", read-only).", (resp.tool_calls || []).length + " tool checks");
+    } catch (err) {
+      setStatus("err", "Advisor error: " + err.message);
+    } finally {
+      btn.disabled = false;
     }
   }
 
@@ -407,6 +450,24 @@
       btn.addEventListener("click", function () {
         exportReport(btn.getAttribute("data-fmt") || "json");
       });
+    });
+
+    document.querySelectorAll(".advisor-chip").forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        const p = chip.getAttribute("data-prompt") || "";
+        byId("advisor-input").value = p;
+        askAdvisor(p);
+      });
+    });
+
+    byId("advisor-send-btn").addEventListener("click", function () {
+      askAdvisor(byId("advisor-input").value);
+    });
+    byId("advisor-input").addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        askAdvisor(byId("advisor-input").value);
+      }
     });
 
     byId("token-submit").addEventListener("click", async function () {
