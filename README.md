@@ -12,7 +12,7 @@ Unifying non-destructive L1-L7 attack verification paired with the **Raksa Secur
 [![GitHub Release](https://img.shields.io/github/v/release/luminariadev/ancalagon)](https://github.com/luminariadev/ancalagon/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Go Version](https://img.shields.io/badge/go-1.24%2B-00ADD8.svg)](go.mod)
-[![Go Report Card](https://goreportcard.com/badge/github.com/luminariadev/ancalagon)](https://goreportcard.com/report/github.com/luminariadev/ancalagon)
+[![M8ven Score](https://m8ven.ai/badge/mcp/luminariadev/ancalagon)](https://m8ven.ai/mcp/luminariadev/ancalagon)
 [![Scenarios](https://img.shields.io/badge/scenarios-62%20(L1--L7)-10b981.svg)](docs/SCENARIO_AUTHORING.md)
 [![MCP Tools](https://img.shields.io/badge/MCP-14%20tools-6f42c1.svg)](docs/MCP_GUIDE.md)
 [![TUI](https://img.shields.io/badge/TUI-Rounded%20TrueColor-38bdf8.svg)](docs/ARCHITECTURE.md)
