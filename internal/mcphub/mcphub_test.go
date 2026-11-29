@@ -122,6 +122,37 @@ func TestServeInitializeListAndAll10Tools(t *testing.T) {
 	if !strings.Contains(lines[16], `"base_campaign"`) {
 		t.Fatalf("expected diff_scorecards response, got: %s", lines[16])
 	}
+
+	var listResp struct {
+		Result struct {
+			Tools []struct {
+				Name        string          `json:"name"`
+				Annotations map[string]bool `json:"annotations"`
+			} `json:"tools"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal([]byte(lines[2]), &listResp); err != nil {
+		t.Fatalf("unmarshal tools/list response: %v", err)
+	}
+	if len(listResp.Result.Tools) != 14 {
+		t.Fatalf("tools/list returned %d tools, want 14", len(listResp.Result.Tools))
+	}
+	for _, tool := range listResp.Result.Tools {
+		wantReadOnly := tool.Name != "ancalagon_run_scenario" && tool.Name != "ancalagon_run_campaign" && tool.Name != "ancalagon_verify_raksa"
+		wantIdempotent := wantReadOnly
+		wantOpenWorld := tool.Name == "ancalagon_advisor_ask"
+		for key, want := range map[string]bool{
+			"readOnlyHint":    wantReadOnly,
+			"destructiveHint": false,
+			"idempotentHint":  wantIdempotent,
+			"openWorldHint":   wantOpenWorld,
+		} {
+			got, ok := tool.Annotations[key]
+			if !ok || got != want {
+				t.Fatalf("tool %s annotation %s = (%v, %v), want (%v, true)", tool.Name, key, got, ok, want)
+			}
+		}
+	}
 }
 
 func jsonString(s string) string {

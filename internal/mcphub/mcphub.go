@@ -81,10 +81,18 @@ type rpcResponse struct {
 	Error   *rpcError       `json:"error,omitempty"`
 }
 
+type toolAnnotations struct {
+	ReadOnlyHint    bool `json:"readOnlyHint"`
+	DestructiveHint bool `json:"destructiveHint"`
+	IdempotentHint  bool `json:"idempotentHint"`
+	OpenWorldHint   bool `json:"openWorldHint"`
+}
+
 type toolDefinition struct {
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
-	InputSchema map[string]any `json:"inputSchema"`
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	InputSchema map[string]any  `json:"inputSchema"`
+	Annotations toolAnnotations `json:"annotations"`
 }
 
 type textContent struct {
@@ -285,6 +293,12 @@ func ToolDefinitions() []toolDefinition {
 			InputSchema: objectSchema(map[string]any{
 				"bin_dir": stringProp("Optional directory containing compiled Raksa L1-L7 binaries."),
 			}),
+			Annotations: toolAnnotations{
+				ReadOnlyHint:    true,
+				DestructiveHint: false,
+				IdempotentHint:  true,
+				OpenWorldHint:   false,
+			},
 		},
 		{
 			Name:        "ancalagon_list_scenarios",
@@ -295,6 +309,12 @@ func ToolDefinitions() []toolDefinition {
 				"query":       stringProp("Optional keyword search across ID, name, MITRE ATT&CK, tags, or description."),
 				"custom_path": stringProp("Optional local YAML file or directory of custom scenarios."),
 			}),
+			Annotations: toolAnnotations{
+				ReadOnlyHint:    true,
+				DestructiveHint: false,
+				IdempotentHint:  true,
+				OpenWorldHint:   false,
+			},
 		},
 		{
 			Name:        "ancalagon_describe_scenario",
@@ -303,6 +323,12 @@ func ToolDefinitions() []toolDefinition {
 				"scenario_id": stringProp("Scenario identifier such as ANC-L1-001 or ANC-L4-002."),
 				"custom_path": stringProp("Optional local YAML file or directory of custom scenarios."),
 			}, "scenario_id"),
+			Annotations: toolAnnotations{
+				ReadOnlyHint:    true,
+				DestructiveHint: false,
+				IdempotentHint:  true,
+				OpenWorldHint:   false,
+			},
 		},
 		{
 			Name:        "ancalagon_check_scope",
@@ -311,6 +337,12 @@ func ToolDefinitions() []toolDefinition {
 				"target":    stringProp("Loopback HTTP URL or local sandbox path to evaluate."),
 				"allow_lab": boolProp("Allow private RFC1918 lab ranges (cloud metadata and public hosts remain blocked)."),
 			}, "target"),
+			Annotations: toolAnnotations{
+				ReadOnlyHint:    true,
+				DestructiveHint: false,
+				IdempotentHint:  true,
+				OpenWorldHint:   false,
+			},
 		},
 		{
 			Name:        "ancalagon_run_scenario",
@@ -321,6 +353,12 @@ func ToolDefinitions() []toolDefinition {
 				"custom_path":  stringProp("Optional custom scenario YAML path."),
 				"save_history": boolProp("Persist Scorecard summary into the SHA-256 hash-chained history store."),
 			}, "scenario_id"),
+			Annotations: toolAnnotations{
+				ReadOnlyHint:    false,
+				DestructiveHint: false,
+				IdempotentHint:  false,
+				OpenWorldHint:   false,
+			},
 		},
 		{
 			Name:        "ancalagon_run_campaign",
@@ -332,6 +370,12 @@ func ToolDefinitions() []toolDefinition {
 				"concurrency":  intProp("Worker count (1-8, default 4)."),
 				"save_history": boolProp("Persist Scorecard into the SHA-256 hash-chained store (default: false)."),
 			}),
+			Annotations: toolAnnotations{
+				ReadOnlyHint:    false,
+				DestructiveHint: false,
+				IdempotentHint:  false,
+				OpenWorldHint:   false,
+			},
 		},
 		{
 			Name:        "ancalagon_verify_raksa",
@@ -343,6 +387,12 @@ func ToolDefinitions() []toolDefinition {
 				"concurrency":  intProp("Worker count (1-8, default 4)."),
 				"save_history": boolProp("Persist run record into hash-chained ledger (default: true)."),
 			}),
+			Annotations: toolAnnotations{
+				ReadOnlyHint:    false,
+				DestructiveHint: false,
+				IdempotentHint:  false,
+				OpenWorldHint:   false,
+			},
 		},
 		{
 			Name:        "ancalagon_scorecard",
@@ -352,6 +402,12 @@ func ToolDefinitions() []toolDefinition {
 				"run_if_empty": boolProp("Run quick campaign automatically if no Scorecard is cached yet."),
 				"bin_dir":      stringProp("Optional directory containing Raksa binaries if run_if_empty triggers."),
 			}),
+			Annotations: toolAnnotations{
+				ReadOnlyHint:    true,
+				DestructiveHint: false,
+				IdempotentHint:  true,
+				OpenWorldHint:   false,
+			},
 		},
 		{
 			Name:        "ancalagon_gap_report",
@@ -361,6 +417,12 @@ func ToolDefinitions() []toolDefinition {
 				"bin_dir":  stringProp("Optional directory containing Raksa binaries if campaign runs."),
 				"format":   stringProp("Output format: json, markdown, or table (default: json)."),
 			}),
+			Annotations: toolAnnotations{
+				ReadOnlyHint:    true,
+				DestructiveHint: false,
+				IdempotentHint:  true,
+				OpenWorldHint:   false,
+			},
 		},
 		{
 			Name:        "ancalagon_verify_history",
@@ -369,6 +431,12 @@ func ToolDefinitions() []toolDefinition {
 				"history_path": stringProp("Optional path to sim-runs.ndjson (defaults to ~/.ancalagon/sim-runs.ndjson)."),
 				"limit":        intProp("Maximum recent runs to return (default: 10)."),
 			}),
+			Annotations: toolAnnotations{
+				ReadOnlyHint:    true,
+				DestructiveHint: false,
+				IdempotentHint:  true,
+				OpenWorldHint:   false,
+			},
 		},
 		{
 			Name:        "ancalagon_attack_matrix",
@@ -378,6 +446,12 @@ func ToolDefinitions() []toolDefinition {
 				"custom_path":          stringProp("Optional local YAML file or directory of custom scenarios."),
 				"use_cached_scorecard": boolProp("Overlay cached verification status onto techniques (default: true)."),
 			}),
+			Annotations: toolAnnotations{
+				ReadOnlyHint:    true,
+				DestructiveHint: false,
+				IdempotentHint:  true,
+				OpenWorldHint:   false,
+			},
 		},
 		{
 			Name:        "ancalagon_export_sarif",
@@ -387,6 +461,12 @@ func ToolDefinitions() []toolDefinition {
 				"bin_dir":     stringProp("Optional directory containing compiled Raksa binaries."),
 				"custom_path": stringProp("Optional custom scenario YAML path."),
 			}),
+			Annotations: toolAnnotations{
+				ReadOnlyHint:    true,
+				DestructiveHint: false,
+				IdempotentHint:  true,
+				OpenWorldHint:   false,
+			},
 		},
 		{
 			Name:        "ancalagon_advisor_ask",
@@ -397,6 +477,12 @@ func ToolDefinitions() []toolDefinition {
 				"model":    stringProp("Optional model override for ollama/byok."),
 				"endpoint": stringProp("Optional http/https endpoint override for ollama/byok."),
 			}, "prompt"),
+			Annotations: toolAnnotations{
+				ReadOnlyHint:    true,
+				DestructiveHint: false,
+				IdempotentHint:  true,
+				OpenWorldHint:   true,
+			},
 		},
 		{
 			Name:        "ancalagon_diff_scorecards",
@@ -406,6 +492,12 @@ func ToolDefinitions() []toolDefinition {
 				"head_path": stringProp("Optional path to head JSON Scorecard file (defaults to active cached Scorecard)."),
 				"format":    stringProp("Output format: json (default), markdown, or table."),
 			}, "base_path"),
+			Annotations: toolAnnotations{
+				ReadOnlyHint:    true,
+				DestructiveHint: false,
+				IdempotentHint:  true,
+				OpenWorldHint:   false,
+			},
 		},
 	}
 }
