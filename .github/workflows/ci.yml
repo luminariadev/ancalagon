@@ -17,7 +17,7 @@ jobs:
     name: Go Format, Vet, Race Tests & CLI Smoke
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - uses: actions/setup-go@v6
         with:
@@ -71,7 +71,7 @@ jobs:
     name: Tauri Config & Rust Sidecar Unit Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
@@ -86,7 +86,7 @@ jobs:
     name: Distroless Container Build & Smoke Test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - name: Build distroless image
         run: docker build -t ancalagon:ci .
